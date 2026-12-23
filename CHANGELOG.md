@@ -2,6 +2,22 @@
 
 All notable changes. The full user guide is in [Guide-EN.md](Guide-EN.md) and [Guide-FA.md](Guide-FA.md).
 
+## [6.43]
+
+**TinyASR: light speech to text on your own computer, very good for Persian**
+- A new kind of local model in Setup › Services › Local model: **TinyASR** (by Telegram's TinyASR project). About 36 MB
+  to download, about 200 MB of memory, no graphics card, no internet, no API key. It writes punctuation.
+- Compared here on the same 40 recorded sentences per language (FLEURS), words written wrong:
+  Persian 10 % (Whisper small 58 %, large-v3-turbo 22 %), with other people talking in the background 13 % (70 %, 35 %).
+  English 9 % (Whisper small 6.5 %, large-v3-turbo 5 %), with background voices 19 % (14 %, 8 %). So: TinyASR for Persian
+  and for weak computers; for English alone in a noisy room Whisper is more accurate.
+- Models for 21 language groups, among them English + Persian, Persian, English + Russian + Ukrainian, French + German,
+  Arabic, Turkish. A model understands exactly the languages in its name; with two of them in the meeting it finds out by
+  itself which one is spoken. Setup says so when a meeting language is missing and offers the right model.
+- There is no model with English and German together: use Whisper or an online service for such a meeting.
+- The engine is GPL-3.0-or-later, so the built program that contains it is distributed under the GPL
+  (THIRD_PARTY.md); the source of this program stays under MIT.
+
 ## [6.42]
 
 **Screen mode: only questions from your screen, nothing is listened to**

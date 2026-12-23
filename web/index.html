@@ -1425,7 +1425,7 @@ pre.code{direction:ltr;text-align:left;background:var(--surface-3);border-radius
           <span class="mini">Model</span>
           <div class="input-row"><select class="input select" id="localModel"></select>
             <button class="btn sm" id="localBrowse"><span data-icon="folder"></span>Choose folder…</button></div>
-          <div class="help">Have your own model? Press <b>Choose folder…</b>. <details class="inline-more"><summary>Which files?</summary>A <b>faster-whisper</b> folder (model.bin, config.json, tokenizer.json), a <b>whisper.cpp</b> file (ggml-….bin), or a <b>Vosk</b> model folder.</details></div>
+          <div class="help">Have your own model? Press <b>Choose folder…</b>. <details class="inline-more"><summary>Which files?</summary>A <b>faster-whisper</b> folder (model.bin, config.json, tokenizer.json), a <b>whisper.cpp</b> file (ggml-….bin), a <b>TinyASR</b> or a <b>Vosk</b> model folder.</details></div>
         </div>
         <div>
           <span class="mini">Or download one here (once — it is kept in the program's "models" folder)</span>
@@ -3788,7 +3788,7 @@ async function brLoad(path){
   const use = $("#brUse");
   use.hidden = BR.kind !== "model" || !r.is_model;
   $("#brHint").textContent = BR.kind === "model"
-    ? (r.is_model ? "This folder is a model." : "Open the model's folder (the one with model.bin, or a Vosk model folder), or click a whisper.cpp model file (ggml-….bin).")
+    ? (r.is_model ? "This folder is a model." : "Open the model's folder (the one with model.bin, or a TinyASR / Vosk model folder), or click a whisper.cpp model file (ggml-….bin).")
     : BR.kind === "gguf" ? "Click the model file to use it." : BR.kind === "doc" ? "Click your file (.docx, .pdf, .txt, .md)."
     : rows.length ? "Click a file to transcribe it." : "";
   list.scrollTop = 0;
@@ -4462,6 +4462,14 @@ function renderLocal(){
       txt += `<br><span class="m">Vosk understands only ${esc(langName(curM.lang))}: speech in ${esc(others.map(langName).join(", "))} will be written wrong. Remove the other meeting languages (Setup › Meeting), or use a Whisper model.</span>`;
     }
   }
+  if(curM && curM.engine === "tiny" && (curM.langs || []).length){          // TinyASR: only the languages of its file
+    const L1 = c.languages || [], out = L1.filter(l => !curM.langs.includes(l));
+    if(out.length){
+      const want = (S.catalog || []).find(m => m.engine === "tiny" && L1.every(l => (m.langs || []).includes(l)));
+      cls = "bad"; txt = `${icon("alert")}<span><b>${esc(L.name || basename(c.local_model))}</b> understands ${esc(curM.langs.map(langName).join(", "))}, not ${esc(out.map(langName).join(", "))} (a meeting language).`
+        + (want ? ` <button class="btn sm" id="voskFix" data-id="${esc(want.id)}">Download ${esc(want.id)}</button>` : " No TinyASR model has all your meeting languages: use a Whisper model, or remove a language in Setup › Meeting.") + `</span>`;
+    }
+  }
   st.className = "local-status " + cls; st.innerHTML = txt;
   const vf = $("#voskFix");
   if(vf) vf.onclick = () => { $("#localCatalog").value = vf.dataset.id; $("#localDl").click(); };   // one click: the right model
@@ -4481,8 +4489,8 @@ function renderLocal(){
     const keep = cat.value;
     const opt = m => `<option value="${esc(m.id)}" title="${esc(m.note)}">${esc(m.id)} · ${m.mb >= 1000 ? (m.mb / 1000).toFixed(1) + " GB" : m.mb + " MB"}${/recommended/i.test(m.note) ? " ★" : ""}${have.has(m.id) ? " (downloaded)" : ""}</option>`;
     const fw = (S.catalog || []).filter(m => !m.engine), cpp = (S.catalog || []).filter(m => m.engine === "cpp"),
-          vosk = (S.catalog || []).filter(m => m.engine === "vosk");
-    cat.innerHTML = (cpp.length || vosk.length) ? `<optgroup label="faster-whisper (processor, or an NVIDIA graphics card)">${fw.map(opt).join("")}</optgroup>`
+          vosk = (S.catalog || []).filter(m => m.engine === "vosk"), tiny = (S.catalog || []).filter(m => m.engine === "tiny");
+    cat.innerHTML = (cpp.length || vosk.length || tiny.length) ? (tiny.length ? `<optgroup label="TinyASR (light and quick on any processor; the languages in its name)">${tiny.map(opt).join("")}</optgroup>` : "") + `<optgroup label="faster-whisper (processor, or an NVIDIA graphics card)">${fw.map(opt).join("")}</optgroup>`
       + (cpp.length ? `<optgroup label="whisper.cpp (any graphics card: Intel, AMD, NVIDIA)">${cpp.map(opt).join("")}</optgroup>` : "")
       + (vosk.length ? `<optgroup label="Vosk (very light: weak computers; one language, less accurate)">${vosk.map(opt).join("")}</optgroup>` : "")
       : fw.map(opt).join("");

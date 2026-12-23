@@ -84,7 +84,7 @@ In **Setup › Meeting**:
 
 | Task | Options |
 |---|---|
-| Speech to text | Groq Whisper, any OpenAI-compatible `/audio/transcriptions`, Deepgram or OpenAI (live streaming), local faster-whisper model |
+| Speech to text | Groq Whisper, any OpenAI-compatible `/audio/transcriptions`, Deepgram or OpenAI (live streaming), local model (Whisper, or TinyASR: light, very good for Persian) |
 | Translation / answers | Groq, OpenAI, OpenRouter, Google Gemini, Cerebras, Mistral, any OpenAI-compatible chat service, or a local AI model (`.gguf`, llama.cpp) |
 
 Each task can use a different service; Groq can act as a backup when another service fails.
@@ -126,6 +126,7 @@ install.bat         creates a Python environment and installs the packages
 run.bat             starts the program from source
 build_exe.bat       builds MeetingAssistant.exe on your computer
 tools/build.py      the same build, used by GitHub Actions
+tools/build_tinyasr.py  builds the TinyASR engine from its source (needs git and Rust)
 tests/              automated tests
 Guide-EN.md         full user guide (English)
 Guide-FA.md         full user guide (Persian)
@@ -134,4 +135,5 @@ CHANGELOG.md        what changed in each version
 
 ## License
 
-MIT — see [LICENSE](LICENSE). The bundled Vazirmatn font is under the SIL Open Font License 1.1.
+The source code is under MIT — see [LICENSE](LICENSE). The built Windows program also contains the TinyASR engine and is
+therefore distributed under the GPL, version 3 or later — see [THIRD_PARTY.md](THIRD_PARTY.md). The bundled Vazirmatn font is under the SIL Open Font License 1.1.

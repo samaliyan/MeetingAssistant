@@ -64,6 +64,14 @@ def main():
         print("whisper.cpp engine: included")
     else:
         print("whisper.cpp engine: NOT included (whisper_cpp/whisper-server.exe not built)")
+    # TinyASR (built from its source by tools/build_tinyasr.py): light local speech to text on any processor
+    tiny = os.path.join("tinyasr", "tinyasr.dll" if os.name == "nt" else "libtinyasr.so")
+    if os.path.isfile(tiny):
+        args += ["--add-binary", f"{tiny}{sep}tinyasr", "--add-data", f"{os.path.join('tinyasr', 'LICENSE')}{sep}tinyasr",
+                 "--add-data", f"THIRD_PARTY.md{sep}."]
+        print("TinyASR engine: included")
+    else:
+        print("TinyASR engine: NOT included (run tools/build_tinyasr.py first; needs Rust and git)")
     # yt-dlp: a YouTube (or other) link to text
     if imports("yt_dlp"):
         args += ["--collect-submodules", "yt_dlp", "--collect-data", "yt_dlp"]
