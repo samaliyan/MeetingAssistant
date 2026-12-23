@@ -1,4 +1,16 @@
-# Meeting Assistant — User Guide (version 6.42)
+# Meeting Assistant — User Guide (version 6.43)
+
+## Version 6.43: TinyASR, a light local model (very good for Persian)
+
+Speech to text on your own computer, without internet, key or VPN.
+
+1. **Setup › Services › Local model**: in the download list choose **tinyasr-en-fa** (English and Persian) and press **Download** (about 36 MB).
+2. Press **Test on this computer**.
+3. **Use it for**: "Live text only" (the final text still comes from your service) or "All speech to text" (everything on this computer).
+
+- A TinyASR model understands only the languages in its name. If a meeting language is missing, Setup says so in red.
+- Translation and answers still need a service (or a local AI model).
+- For English together with German there is no TinyASR model: use Whisper or an online service.
 
 ## Version 6.42: Screen mode
 

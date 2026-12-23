@@ -24,3 +24,7 @@ build_log.txt
 wcpp/
 whisper_cpp/
 jsrt/
+
+# built by tools/build_tinyasr.py
+tinyasr-src/
+tinyasr/

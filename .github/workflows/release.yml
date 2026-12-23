@@ -118,6 +118,14 @@ jobs:
           ./whisper_cpp/whisper-server.exe --help > /dev/null 2>&1 && echo "whisper-server starts" || echo "::warning::whisper-server.exe does not start on the build machine"
           ls -la whisper_cpp
 
+      - name: Build TinyASR (light local speech to text)
+        continue-on-error: true
+        run: python tools/build_tinyasr.py
+
+      - name: Check TinyASR with real speech
+        if: hashFiles('tinyasr/tinyasr.dll') != ''
+        run: python tests/win_tinyasr_check.py
+
       - name: Get quickjs (YouTube links need a JavaScript program)
         continue-on-error: true
         shell: bash
@@ -144,6 +152,7 @@ jobs:
           python -c "import sys,types;sys.modules.setdefault('av',types.ModuleType('av'));import faster_whisper" || echo "::warning::This release has no local speech-to-text engine"
           python -c "import llama_cpp" || echo "::warning::This release has no local AI engine"
           test -f whisper_cpp/whisper-server.exe || echo "::warning::This release has no whisper.cpp engine (Intel / AMD graphics)"
+          test -f tinyasr/tinyasr.dll || echo "::warning::This release has no TinyASR engine (light local speech to text)"
           test -f jsrt/qjs.exe || echo "::warning::This release has no quickjs: YouTube links work only where deno or node is installed"
           python -c "import yt_dlp" || echo "::warning::This release has no yt-dlp: links cannot be transcribed"
           python -c "import onnxruntime" || echo "::warning::This release has no onnxruntime: no fast file mode, no speaker separation"
@@ -158,7 +167,7 @@ jobs:
           # the installer is the main download; the zip is the same program to run without installing (portable)
           mkdir -p pkg
           cp -r dist/MeetingAssistant pkg/MeetingAssistant
-          cp README.md README_FA.md Guide-EN.md Guide-FA.md LICENSE "pkg/MeetingAssistant/"
+          cp README.md README_FA.md Guide-EN.md Guide-FA.md LICENSE THIRD_PARTY.md "pkg/MeetingAssistant/"
           (cd pkg && 7z a -tzip "../dist/MeetingAssistant-${VERSION}-Windows-x64.zip" MeetingAssistant >/dev/null)
           (cd dist && sha256sum MeetingAssistant-Setup.exe "MeetingAssistant-${VERSION}-Windows-x64.zip" > SHA256SUMS.txt)
           cat dist/SHA256SUMS.txt

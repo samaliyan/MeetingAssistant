@@ -100,6 +100,14 @@ jobs:
           ./whisper_cpp/whisper-server.exe --help > /dev/null 2>&1 && echo "whisper-server starts" || echo "::warning::whisper-server.exe does not start on the build machine"
           ls -la whisper_cpp
 
+      - name: Build TinyASR (light local speech to text)
+        continue-on-error: true
+        run: python tools/build_tinyasr.py
+
+      - name: Check TinyASR with real speech
+        if: hashFiles('tinyasr/tinyasr.dll') != ''
+        run: python tests/win_tinyasr_check.py
+
       - name: Get quickjs (YouTube links need a JavaScript program)
         continue-on-error: true
         shell: bash

@@ -67,7 +67,7 @@ try:
 except Exception:  # missing or libsndfile problem -> plain WAV upload
     sf = None
 
-VERSION = "6.42"
+VERSION = "6.43"
 FROZEN = bool(getattr(sys, "frozen", False))          # running as MeetingAssistant.exe
 # files that ship with the program (read-only) ...
 RES_DIR = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
@@ -3990,6 +3990,103 @@ def vosk_lang(folder):
     return m.group(1) if m else ""
 
 
+# TinyASR (6.43): small, quick models from Telegram's TinyASR project, each for one language or a few together. Much
+# lighter than Whisper on a processor, with punctuation. The engine (one small library, built from its source by the
+# release workflow) is GPL-3.0-or-later: see THIRD_PARTY.md. The models are downloaded, checked with their SHA-256.
+TINY_REPO, TINY_REV = "TelegramMessenger/TinyASR", "7a22af6ecb5b28aab96afb92be6b528b079a4d7d"
+TINY_EXTRA = (                                   # needed by every model: finds the speech / tells the language
+    ("silero_vad.onnx", 1936861, "4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13"),
+    ("tinylid.bin", 3878012, "3c5a84e8ef21c8245f07a9fe1f3ea2c0bf1366b2a2db7ecc26668d491ecf8e79"),
+)
+TINY_PACKS = (
+    ("en-fa", "en fa", "English and Persian", 30111631,
+     "026ec5da9f9eede7619f2c18e1fe2766a389dd6368f998572d2edc7cb9e36411"),
+    ("fa", "fa", "Persian only (a little more accurate than en-fa)", 35815700,
+     "aaec798b1752cac92070a21f76ade1eb5773d118990345006f92891978a81514"),
+    ("en-ru-uk", "en ru uk", "English, Russian, Ukrainian", 33400935,
+     "5215d4e6c90b9c119f1267862d83833ba5b6ea9c28c5df4ebefe4265e26f2f53"),
+    ("en-es-it-pt", "en es it pt", "English, Spanish, Italian, Portuguese", 32201841,
+     "7f2dcfcf16abd076769291aff538afa48ae08697c1ec69b90c7b9896f28b2e20"),
+    ("fr-de", "fr de", "French and German", 32274593,
+     "bad824503ae2250abab9004e36e863746e540209e01200a2294314e185a6b226"),
+    ("ar", "ar", "Arabic", 31288207,
+     "5fe1ead077de58c3ad899b9ca8f25bf64797872ca8f8a380d41a8ed927e8cbb4"),
+    ("tr-az", "tr az", "Turkish and Azerbaijani", 31313514,
+     "84120b4649fa4d0d44888ef149d03cac9e4cdfd895d3dd17739f07cc63c85f67"),
+    ("nl-sv-no-da-is-af", "nl sv no da", "Dutch, Swedish, Norwegian, Danish", 38278216,
+     "f3953e13b986071c11fc333ae6d9ca973fc0a67e9364fb5203e4ac7082e8d234"),
+    ("pl-cs-sk", "pl cs", "Polish and Czech", 31813790,
+     "571550b959e5214de3d8426db75cf108eda63bb532795200c32f0838fbb91849"),
+    ("hu-fi-et", "hu fi", "Hungarian and Finnish", 37774766,
+     "1a9748a89206e1dd0d34111d36e9c26e6ce81118da9258287601adcaaebca353"),
+    ("ro-sq", "ro", "Romanian", 36809390,
+     "3ded1e7a2330cf38ebabbf1521d90f91ab6f3c32fbf01be009910fc190546d91"),
+    ("el", "el", "Greek", 35845004,
+     "d3f8672c1908d2bcc34c92ee33b32ea89deea0c0e94559b923d5b4a7f3cc2361"),
+    ("he", "he", "Hebrew", 37799563,
+     "dcda824d137c690816796803af6dfccaab82beb3a1d9387e446803b12aa2d365"),
+    ("hi-mr-ur", "hi ur", "Hindi and Urdu", 31845599,
+     "5f537351717b1770462a9d5b5c073e02a8f861b7610afcf517f7b7127cff3840"),
+    ("bn", "bn", "Bengali", 35834382,
+     "acf676cdf33b97072f83224a5af7af105f1a4d86d7e448b6a4afc5d387cba791"),
+    ("zh", "zh", "Chinese", 37248441,
+     "5c381dab6ed388ac485c957835e3fe0d67edaebf00c98163b0666dabab478eea"),
+    ("ja", "ja", "Japanese", 38764152,
+     "a45ae9ceefd835f445129186d305162ee40a2c7603b2c8bd762e4a51cbb303d7"),
+    ("ko", "ko", "Korean", 37771646,
+     "90628502ceb88b0d06f7d47a0d01f2a2c5be7ff5df940050c8a58837396a24f0"),
+    ("vi", "vi", "Vietnamese", 36794081,
+     "3181dd5e2382c447fb09e204b90dd43f5cf93d44dab32ee20bb2b162cee139bb"),
+    ("th-lo", "th", "Thai", 36804890,
+     "eb8454822468b5d6b84846cd51ad92b1714278d435cefb818f8b43de68916e5c"),
+    ("id-ms", "id ms", "Indonesian and Malay", 31307751,
+     "6182c427226c7ac59e92690fb86cde8414eba8ecb41af1d048bfb19d0e552756"),
+)
+TINY_CATALOG = [
+    {"id": "tinyasr-" + name, "mb": round((size + sum(x[1] for x in TINY_EXTRA)) / 1e6), "ui": "stt", "engine": "tiny",
+     "langs": langs.split(), "note": f"TinyASR · {what} · very light and quick on any processor, with punctuation",
+     "files": ((name + ".tzf", size, sha),) + TINY_EXTRA}
+    for name, langs, what, size, sha in TINY_PACKS]
+
+
+def tiny_lib_path():
+    """The TinyASR engine (tinyasr.dll inside the program), else ''."""
+    env = os.environ.get("MA_TINYASR_LIB", "")
+    name = "tinyasr.dll" if sys.platform == "win32" else "libtinyasr.so"
+    for p in ([env] if env else []) + [os.path.join(RES_DIR, "tinyasr", name), os.path.join(APP_DIR, "tinyasr", name)]:
+        if p and os.path.isfile(p):
+            return p
+    return ""
+
+
+def tiny_catalog():
+    return TINY_CATALOG if tiny_lib_path() else []
+
+
+def tiny_pack_file(folder):
+    """The .tzf file of a TinyASR model folder, else ''."""
+    try:
+        return next((os.path.join(folder, f) for f in sorted(os.listdir(folder)) if f.lower().endswith(".tzf")), "")
+    except (OSError, TypeError):
+        return ""
+
+
+def is_tiny_dir(folder):
+    return bool(folder and os.path.isdir(folder) and os.path.isfile(os.path.join(folder, "silero_vad.onnx"))
+                and tiny_pack_file(folder))
+
+
+def tiny_langs(folder):
+    """The meeting languages a TinyASR model understands (its file is named after them)."""
+    name = os.path.splitext(os.path.basename(tiny_pack_file(folder)))[0]
+    return [x for x in name.split("-") if x in LANGS]
+
+
+def stt_catalog():
+    """Every speech-to-text model that can be downloaded and run in this copy of the program."""
+    return LOCAL_CATALOG + tiny_catalog() + (CPP_CATALOG if cpp_server_path() else []) + vosk_catalog()
+
+
 # ---- finding newer downloadable models (Hugging Face) ---------------------------------------
 def system_info():
     """Memory, processor threads and free disk of this computer (0 when unknown)."""
@@ -4582,6 +4679,10 @@ def model_folder(path):
     if not os.path.isdir(folder):
         return "", f"Not found: {folder}"
     if not os.path.isfile(os.path.join(folder, "model.bin")):
+        if is_tiny_dir(folder):
+            if tiny_lib_path():
+                return os.path.abspath(folder), ""
+            return "", "This is a TinyASR model. Its engine is not in this copy of the program: install the latest release."
         for cand in (folder, os.path.dirname(folder)):           # a Vosk folder, or a file / sub-folder inside one
             if is_vosk_dir(cand):
                 if vosk_lib_path():
@@ -4679,6 +4780,8 @@ def model_label(folder):
             break
     if is_vosk_dir(folder):
         return re.sub(r"^vosk-model-", "", name) + " (Vosk)"
+    if is_tiny_dir(folder):
+        return re.sub(r"^tinyasr-", "", name) + " (TinyASR)"
     name = re.sub(r"^(faster-(distil-)?whisper-)", "", name)
     return name or folder
 
@@ -4717,7 +4820,8 @@ def find_models(extra=""):
             return
         seen.add(key)
         home = os.path.dirname(os.path.dirname(f)) if os.path.isfile(f) else os.path.dirname(f)
-        found.append({"path": f, "name": model_label(f), "mb": folder_mb(f), "source": source, "engine": "cpp" if os.path.isfile(f) else "vosk" if is_vosk_dir(f) else "fw", "lang": vosk_lang(f) if is_vosk_dir(f) else "",
+        found.append({"path": f, "name": model_label(f), "mb": folder_mb(f), "source": source, "engine": "cpp" if os.path.isfile(f) else "vosk" if is_vosk_dir(f) else "tiny" if is_tiny_dir(f) else "fw",
+                      "lang": vosk_lang(f) if is_vosk_dir(f) else "", "langs": tiny_langs(f) if is_tiny_dir(f) else [],
                       "removable": os.path.normcase(home) == os.path.normcase(os.path.abspath(MODELS_DIR))})
     try:
         for d in sorted(os.listdir(MODELS_DIR)):
@@ -5119,6 +5223,188 @@ class VoskModel:
                 pass
 
 
+_TINY = {"lib": None, "path": ""}
+_tiny_lock = threading.Lock()
+
+
+def load_tiny_lib():
+    """The TinyASR engine through ctypes: a few plain C functions (tinyasr.h, tinylid.h)."""
+    import ctypes
+    with _tiny_lock:
+        path = tiny_lib_path()
+        if not path:
+            raise RuntimeError("The TinyASR engine is not in this copy of the program: install the latest release.")
+        if _TINY["lib"] is not None and _TINY["path"] == path:
+            return _TINY["lib"]
+        lib = ctypes.CDLL(path)
+        vp, cp, sz, u32, i32, f32 = (ctypes.c_void_p, ctypes.c_char_p, ctypes.c_size_t, ctypes.c_uint32, ctypes.c_int32,
+                                     ctypes.c_float)
+        sig = {"tinyasr_load": ([cp, sz, cp, sz, cp, sz], vp), "tinyasr_free": ([vp], None),
+               "tinyasr_set_threads": ([vp, u32], None), "tinyasr_lang_count": ([vp], u32), "tinyasr_lang": ([vp, u32], cp),
+               "tinyasr_file_new": ([vp, cp, u32, cp, sz], vp), "tinyasr_file_push": ([vp, vp, sz], None),
+               "tinyasr_file_finish": ([vp], None), "tinyasr_file_next": ([vp], cp), "tinyasr_file_free": ([vp], None),
+               "tinyasr_session_new": ([vp, cp, vp, u32, i32, cp, sz], vp), "tinyasr_session_push": ([vp, vp, sz], cp),
+               "tinyasr_session_finish": ([vp], cp), "tinyasr_session_free": ([vp], None),
+               "tinylid_load": ([cp, sz], vp), "tinylid_free": ([vp], None), "tinylid_set_vad": ([vp, cp, sz], i32),
+               "tinylid_detect": ([vp, vp, sz, cp, cp, sz, vp], i32)}
+        for name, (args, res) in sig.items():
+            fn = getattr(lib, name)
+            fn.argtypes, fn.restype = args, res
+        _TINY.update(lib=lib, path=path)
+        return lib
+
+
+class TinyModel:
+    """One TinyASR model in memory. Speech in, text (with word times) out. It understands exactly the languages of its
+    file and must be told which one: with several meeting languages a small detector in the same library says it."""
+    LEAD = 0.5                                       # silence put before the speech: the engine misses speech that starts
+                                                     # in the very first moment (a whole sentence came back empty)
+
+    def __init__(self, folder, threads=4):
+        import ctypes
+        self.C, self.lib, self.folder = ctypes, load_tiny_lib(), folder
+        self.lock = threading.Lock()                 # held while the model is used: it is never freed under a sentence
+        self.handle = self.lid = None
+        self.closed, self.last = False, ""
+        # read here and given as bytes: a folder name with Persian letters is no problem then
+        with open(tiny_pack_file(folder), "rb") as f:
+            pack = f.read()
+        with open(os.path.join(folder, "silero_vad.onnx"), "rb") as f:
+            vad = f.read()
+        err = ctypes.create_string_buffer(512)
+        self.handle = self.lib.tinyasr_load(pack, len(pack), vad, len(vad), err, 512)
+        if not self.handle:
+            raise RuntimeError("TinyASR could not read this model (" + (err.value.decode("utf-8", "replace") or "damaged file")
+                               + "). Delete it and download it again.")
+        self.lib.tinyasr_set_threads(self.handle, max(1, int(threads)))
+        self.codes = {}                              # "no" -> "no-Bokmål": the model's own name of each language
+        for i in range(self.lib.tinyasr_lang_count(self.handle)):
+            code = self.lib.tinyasr_lang(self.handle, i).decode("utf-8")
+            self.codes.setdefault(re.split(r"[-_]", code)[0].lower(), code)
+        self.langs = [x for x in self.codes if x in LANGS] or list(self.codes)
+        try:
+            with open(os.path.join(folder, "tinylid.bin"), "rb") as f:
+                b = f.read()
+            self.lid = self.lib.tinylid_load(b, len(b))
+            if self.lid:
+                self.lib.tinylid_set_vad(self.lid, vad, len(vad))
+        except OSError:
+            pass                                     # (only needed when the meeting has several languages)
+
+    def _detect(self, x, among):
+        if len(among) < 2 or not self.lid:
+            return among[0]
+        out = self.C.create_string_buffer(64)
+        sure = self.C.c_float(0)
+        ok = self.lib.tinylid_detect(self.lid, x.ctypes.data, len(x), ",".join(among).encode(), out, 64, self.C.byref(sure))
+        got = out.value.decode("utf-8", "replace")
+        if ok == 1 and got in among and (sure.value >= 0.4 or self.last not in among):
+            if sure.value >= 0.4:
+                self.last = got
+            return got
+        return self.last if self.last in among else among[0]     # not sure (mostly silence): as the sentence before
+
+    def _words(self, x, code):
+        """The accurate pass over the whole piece; when it finds nothing in a real sentence, the live way is tried."""
+        err, words = self.C.create_string_buffer(512), []
+        f = self.lib.tinyasr_file_new(self.handle, code.encode("utf-8"), 0, err, 512)
+        if not f:
+            raise RuntimeError("TinyASR: " + err.value.decode("utf-8", "replace"))
+
+        def drain():
+            while True:
+                raw = self.lib.tinyasr_file_next(f)
+                if raw is None:
+                    return
+                words.extend(json.loads(raw.decode("utf-8", "replace")))
+        try:
+            step = 16000 * 30
+            for i in range(0, len(x), step):
+                part = x[i:i + step]
+                self.lib.tinyasr_file_push(f, part.ctypes.data, len(part))
+                drain()
+            self.lib.tinyasr_file_finish(f)
+            drain()
+        finally:
+            self.lib.tinyasr_file_free(f)
+        if not words and 1.0 + self.LEAD <= len(x) / 16000 <= 40:
+            s = self.lib.tinyasr_session_new(self.handle, code.encode("utf-8"), None, 0, 0, err, 512)
+            if s:
+                try:
+                    for raw in (self.lib.tinyasr_session_push(s, x.ctypes.data, len(x)), self.lib.tinyasr_session_finish(s)):
+                        for ev in json.loads(raw.decode("utf-8", "replace")) if raw else []:
+                            if ev.get("type") == "commit":
+                                words.extend(ev.get("words") or [])
+                            elif ev.get("type") == "replace":
+                                words = list(ev.get("words") or [])
+                finally:
+                    self.lib.tinyasr_session_free(s)
+        return words
+
+    def transcribe(self, audio16k, language=None, prompt=None, timestamps=False, among=None):
+        x = np.nan_to_num(np.asarray(audio16k, dtype=np.float32), nan=0.0, posinf=0.0, neginf=0.0)
+        x = np.ascontiguousarray(np.concatenate([np.zeros(int(16000 * self.LEAD), np.float32), np.clip(x, -1, 1),
+                                                 np.zeros(4800, np.float32)]))
+        with self.lock:
+            if not self.handle:
+                raise RuntimeError("the model was closed")
+            try:
+                if language and language not in self.codes:
+                    raise ModelUnavailable(f"The TinyASR model '{model_label(self.folder)}' does not understand "
+                                           f"{lang_name(language)}. Choose another model in Setup › Services › Local model.")
+                lang = language or self._detect(x, [a for a in (among or self.langs) if a in self.codes] or self.langs)
+                words = self._words(x, self.codes[lang])
+            finally:
+                if self.closed:
+                    self._free()
+        return {"text": tiny_join(words).strip(), "language": lang, "segments": tiny_segments(words, self.LEAD)}
+
+    def _free(self):
+        h, self.handle, d, self.lid = self.handle, None, self.lid, None
+        if h:
+            self.lib.tinyasr_free(h)
+        if d:
+            self.lib.tinylid_free(d)
+
+    def free(self):
+        """Never waits for a sentence that is being written: that one frees the model when it is done."""
+        self.closed = True
+        if self.lock.acquire(blocking=False):
+            try:
+                self._free()
+            finally:
+                self.lock.release()
+
+
+def tiny_join(words):
+    """Words to text ("join": written without a space before it, as in Chinese)."""
+    return "".join(("" if w.get("join") else " ") + str(w.get("text") or "") for w in words)
+
+
+def tiny_segments(words, lead=0.0):
+    """Words with times to sentences: a sentence end, a pause of 0.8 s, or 12 s of speech closes one."""
+    out, cur = [], []
+
+    def close():
+        text = tiny_join(cur)
+        if text.strip():
+            out.append({"text": text if cur[0].get("join") else " " + text.strip(),
+                        "start": max(0.0, round(float(cur[0].get("start") or 0) - lead, 2)),
+                        "end": max(0.0, round(float(cur[-1].get("end") or 0) - lead, 2)),
+                        "avg_logprob": -0.3, "no_speech_prob": 0.0, "compression_ratio": 1.0})
+        cur.clear()
+    for w in words:
+        if cur and (float(w.get("start") or 0) - float(cur[-1].get("end") or 0) > 0.8
+                    or float(w.get("end") or 0) - float(cur[0].get("start") or 0) > 12):
+            close()
+        cur.append(w)
+        if re.search(r"[.!?؟。！？…]$", str(w.get("text") or "")):
+            close()
+    if cur:
+        close()
+    return out
+
+
 class ZipDownload:
     """A Vosk model (a .zip) - and the Vosk engine the first time - into the 'models' folder. Continues after a break."""
 
@@ -5180,7 +5466,7 @@ class ZipDownload:
                 except (httpx.HTTPError, DownloadError, OSError) as e:
                     last = e
                     grown = (os.path.getsize(part) if os.path.isfile(part) else 0) > have
-                    log(f"Vosk download ({note}) {'through the proxy' if proxy else 'direct'} failed: {short(e, 120)}", level="warn")
+                    log(f"Model download ({note}) {'through the proxy' if proxy else 'direct'} failed: {short(e, 120)}", level="warn")
                     if not grown:
                         break
                     time.sleep(2)
@@ -5301,6 +5587,78 @@ class ZipDownload:
             self._emit(True, state="error", error=net_hint(str(e), "alphacephei.com or github.com"))
         except Exception as e:
             log("vosk download:", traceback.format_exc())
+            self._emit(True, state="error", error=short(e, 200))
+
+
+class TinyDownload(ZipDownload):
+    """A TinyASR model (its .gz files from Hugging Face or its mirror, each checked with SHA-256 and unpacked)."""
+
+    def __init__(self, item, proxy, on_progress):
+        self.item, self.proxy, self.on_progress = item, proxy, on_progress
+        self.cancel = threading.Event()
+        self.state = {"id": item["id"], "kind": "stt", "state": "starting", "done": 0, "total": sum(f[1] for f in item["files"]),
+                      "speed": 0, "error": "", "via": ""}
+        self.dest = os.path.join(MODELS_DIR, item["id"])
+        self._last, self._base = 0.0, 0
+        self.thread = threading.Thread(target=self.run, daemon=True, name="model-download")
+
+    def _one(self, name, size, sha, into):
+        import gzip
+        part, last = os.path.join(into, name + ".gz"), None
+        for host in HF_HOSTS:
+            try:
+                if not (os.path.isfile(part) and os.path.getsize(part) == size):
+                    if os.path.isfile(part) and os.path.getsize(part) > size:
+                        os.remove(part)
+                    if not self._get(f"{host}/{TINY_REPO}/resolve/{TINY_REV}/models/{name}.gz", part, host.split("//")[-1]):
+                        return False
+                h = hashlib.sha256()
+                with open(part, "rb") as f:
+                    for block in iter(lambda: f.read(1 << 20), b""):
+                        h.update(block)
+                if h.hexdigest() != sha:
+                    os.remove(part)                       # (a block page, or a damaged piece)
+                    raise DownloadError(f"{name} did not pass the check (SHA-256) — press Download again")
+                with gzip.open(part, "rb") as src, open(os.path.join(into, name), "wb") as dst:
+                    shutil.copyfileobj(src, dst, 1 << 20)
+                return True
+            except DownloadError as e:
+                last = e
+        raise last or DownloadError("no answer")
+
+    def run(self):
+        part = self.dest + ".part"
+        try:
+            os.makedirs(part, exist_ok=True)
+            free = shutil.disk_usage(MODELS_DIR).free
+            if free < self.state["total"] * 2.5:
+                raise DownloadError(f"Not enough free disk space: about {round(self.state['total'] * 2.5 / 1e6)} MB needed, "
+                                    f"{round(free / 1e6)} MB free.")
+            for name, size, sha in self.item["files"]:
+                if not self._one(name, size, sha, part):
+                    self._emit(True, state="cancelled")
+                    log("Model download cancelled (what was downloaded is kept; Download continues it)")
+                    return
+                self._base += size
+            self._emit(True, state="checking")
+            for name, _size, _sha in self.item["files"]:
+                os.remove(os.path.join(part, name + ".gz"))
+            shutil.rmtree(self.dest, ignore_errors=True)
+            for i in range(15):                             # antivirus often holds a new file for a few seconds
+                try:
+                    os.replace(part, self.dest)
+                    break
+                except OSError:
+                    if i == 14:
+                        raise DownloadError("Windows did not allow finishing the download (a file is in use, maybe by the "
+                                            "antivirus, or the old model is loaded). Press Download again in a minute.")
+                    time.sleep(1)
+            log(f"Model '{self.item['id']}' downloaded to {self.dest}")
+            self._emit(True, state="done", path=self.dest, done=self.state["total"])
+        except DownloadError as e:
+            self._emit(True, state="error", error=net_hint(str(e), "huggingface.co"))
+        except Exception as e:
+            log("TinyASR download:", traceback.format_exc())
             self._emit(True, state="error", error=short(e, 200))
 
 
@@ -5483,13 +5841,14 @@ class LocalWhisper:
         self.done = threading.Event()
         self.done.set()
         self.listeners = []
+        self.meeting_langs = lambda: []           # the languages chosen in Setup (given by the program)
 
     # ---- state -------------------------------------------------------------------
     def info(self):
         load_faster_whisper()
         return {"state": self.state, "path": self.path, "name": model_label(self.path) if self.path else "",
                 "device": self.device, "error": self.error,
-                "engine": _fw["mod"] is not None or bool(cpp_server_path()) or bool(vosk_catalog()),   # any engine can run a model
+                "engine": _fw["mod"] is not None or bool(cpp_server_path()) or bool(vosk_catalog()) or bool(tiny_lib_path()),   # any engine can run a model
                 "engine_error": _fw["error"], "load_secs": self.load_secs, "note": getattr(self, "cpu_note", ""), "gpu": ", ".join(gpu_names()),
                 "quick": round(self.quick_avg, 2) if self.quick_avg else None}
 
@@ -5502,7 +5861,7 @@ class LocalWhisper:
         its batch helper (which points back at it), so its memory is really freed."""
         if isinstance(m, CppServer):
             m.close()
-        elif isinstance(m, VoskModel):
+        elif isinstance(m, (VoskModel, TinyModel)):
             m.free()
         elif m is not None and hasattr(m, "_ma_batched"):
             try:
@@ -5574,16 +5933,21 @@ class LocalWhisper:
             gc.collect()                                # frees the old model before the new one is read
             self._load_now(g, folder, device)
 
-    def _load_vosk(self, g, folder):
+    def _load_vosk(self, g, folder, name="Vosk"):
         t0 = time.time()
         try:
-            m = VoskModel(folder)
+            if name == "TinyASR":
+                pc = physical_cores()
+                m = TinyModel(folder, max(1, min(4, pc - 1 if pc >= 4 else pc)))
+                m.transcribe(np.zeros(16000, np.float32), m.langs[0])
+            else:
+                m = VoskModel(folder)
         except Exception as e:
             with self.lock:
                 if g == self.gen:
-                    self.model, self.state, self.error = None, "error", "Vosk could not start: " + short(e, 200)
+                    self.model, self.state, self.error = None, "error", name + " could not start: " + short(e, 200)
                     self.done.set()
-            log("Local model (Vosk) failed:", short(e, 300), level="error")
+            log(f"Local model ({name}) failed:", short(e, 300), level="error")
             self._notify()
             return
         with self.lock:
@@ -5594,7 +5958,7 @@ class LocalWhisper:
             self.state, self.error = "ready", ""
             self.load_secs = round(time.time() - t0, 1)
             self.done.set()
-        log(f"Local model '{model_label(folder)}' ready (Vosk), loaded in {self.load_secs} s")
+        log(f"Local model '{model_label(folder)}' ready ({name}), loaded in {self.load_secs} s")
         self._notify()
 
     def _load_cpp(self, g, path, device):
@@ -5647,6 +6011,8 @@ class LocalWhisper:
             return self._load_cpp(g, folder, device)
         if is_vosk_dir(folder):
             return self._load_vosk(g, folder)
+        if is_tiny_dir(folder):
+            return self._load_vosk(g, folder, "TinyASR")
         t0 = time.time()
         fw = load_faster_whisper()
         err = None
@@ -5822,7 +6188,9 @@ class LocalWhisper:
             t = time.time()
             use_short = self.short_ok if short is None else short
             try:
-                if isinstance(m, (CppServer, VoskModel)):
+                if isinstance(m, TinyModel):
+                    res = m.transcribe(audio16k, language, prompt, among=self.meeting_langs())
+                elif isinstance(m, (CppServer, VoskModel)):
                     res = m.transcribe(audio16k, language, prompt)
                 elif use_short and language and quick:
                     try:
@@ -5842,6 +6210,8 @@ class LocalWhisper:
                                     getattr(self, "final_beam", 3))
             except MemoryError:
                 raise ModelUnavailable("Not enough memory (RAM) for the local model — choose a smaller model.")
+            except ModelUnavailable:
+                raise                                        # (a language the model does not know)
             except Exception as e:
                 if re.search(r"out of memory|cuda|cublas|cudnn|corrupt|invalid model|unable to open", str(e), re.I):
                     raise ModelUnavailable("Local model: " + friendly_local_error(e))    # will not get better by waiting
@@ -5859,7 +6229,7 @@ class LocalWhisper:
     def long_ok(self):
         """Can a whole stretch of a recording be given at once (faster, and silence is skipped by a voice finder)?"""
         m = self.model
-        if isinstance(m, (CppServer, VoskModel)):
+        if isinstance(m, (CppServer, VoskModel, TinyModel)):
             return True
         if m is None:
             return False
@@ -5880,9 +6250,12 @@ class LocalWhisper:
             if m is None or self.state != "ready":
                 raise ModelUnavailable("The local model is not loaded" + (f": {self.error}" if self.error else "."))
             audio16k = np.asarray(audio16k, dtype=np.float32)
-            if isinstance(m, (CppServer, VoskModel)):
+            if isinstance(m, (CppServer, VoskModel, TinyModel)):
                 try:
-                    res = m.transcribe(audio16k, language, prompt, timestamps=True)
+                    more = {"among": self.meeting_langs()} if isinstance(m, TinyModel) else {}
+                    res = m.transcribe(audio16k, language, prompt, timestamps=True, **more)
+                except ModelUnavailable:
+                    raise
                 except MemoryError:
                     raise ModelUnavailable("Not enough memory (RAM) for the local model — choose a smaller model.")
                 except Exception as e:                       # a slow or stopped engine: this piece is tried again
@@ -5912,10 +6285,27 @@ class LocalWhisper:
         finally:
             self.run_lock.release()
 
+    def _bench_other(self, m, audio):
+        """The test sentence is English: for a model without English only the speed is measured."""
+        lang = m.langs[0]
+        self.transcribe(audio, language=lang, wait=True, track=False)
+        t = time.time()
+        self.transcribe(audio, language=lang, wait=True, track=False)
+        dt = time.time() - t
+        self.short_ok = False
+        v = local_verdict(dt, dt, "-", None, False, model_label(self.path))
+        v["notes"] = [n for n in v["notes"] if "misheard" not in n]
+        v["notes"].append("The test sentence is English and this model does not know English: only the speed was measured.")
+        v["heard"], v["short"] = "", False
+        return v
+
     # ---- speed test -----------------------------------------------------------------------
     def bench(self):
         """How fast is this model on THIS computer? Also checks that it really understands speech."""
         audio, spoken = test_speech()
+        tiny = self.model if isinstance(self.model, TinyModel) else None
+        if tiny and "en" not in tiny.codes:
+            return self._bench_other(tiny, audio)
         # wait=True: during a meeting the test waits for its turn instead of failing
         # the test sentence is English: say so (a language guess would add time the meeting does not have)
         self.transcribe(audio, language="en", quick=True, wait=True, track=False, short=False)   # warm up
@@ -12523,6 +12913,7 @@ class App:
         self.restart_lock = threading.Lock()
         self.recording = None        # a recording being transcribed
         LOCAL.listeners.append(self._local_changed)
+        LOCAL.meeting_langs = lambda: meeting_langs(self.cfg)
         LLM.on_change = self._llm_changed
         self.voices = VoiceID()                # in-person mode: who is speaking (my voice print is kept on this computer)
         self.voice_learn = None
@@ -13925,6 +14316,10 @@ class App:
                 and vosk_lang(LOCAL.path or "") != ml:
             return {"ok": False, "error": f"The light Vosk model does not understand {lang_name(ml)}. Use a Whisper model "
                                           "or add a Groq key for say mode."}
+        if targets and all(t[0] == "local" for t in targets) and isinstance(LOCAL.model, TinyModel) \
+                and ml not in LOCAL.model.codes:
+            return {"ok": False, "error": f"The TinyASR model does not understand {lang_name(ml)}. Choose a model with "
+                                          f"{lang_name(ml)} or add a Groq key for say mode."}
         if targets and all(t[0] == "local" for t in targets) and ml != "en" \
                 and re.search(r"\.en\b|distil", os.path.basename(LOCAL.path or "").lower()):
             return {"ok": False, "error": f"The local model understands English only, not {lang_name(ml)}. Use a multilingual "
@@ -14548,6 +14943,7 @@ class App:
             add("NVIDIA support for the local model", "ok" if gpu_pack_ready() else "warn",
                 "installed" if gpu_pack_ready() else "not installed: Setup › Services › Local model › “Use the NVIDIA graphics card” "
                 "(about 560 MB, once) makes the local model several times faster")
+        add("TinyASR engine (light local models)", "ok" if tiny_lib_path() else "info", "included" if tiny_lib_path() else latest)
         add("Vosk engine (very light local models)", "ok" if vosk_lib_path() else "info",
             "downloaded" if vosk_lib_path() else "not downloaded yet: it comes with the first Vosk model (about 15 MB, once)")
         for mod, what in (("onnxruntime", "Faster transcribing of files, and telling speakers apart"),
@@ -14767,7 +15163,8 @@ class App:
                 if os.path.isdir(full):
                     if len(dirs) < 400:
                         dirs.append({"name": n, "path": full,
-                                     "model": kind == "model" and (os.path.isfile(os.path.join(full, "model.bin")) or is_vosk_dir(full))})
+                                     "model": kind == "model" and (os.path.isfile(os.path.join(full, "model.bin")) or is_vosk_dir(full)
+                                                                  or is_tiny_dir(full))})
                     else:
                         more = True
                 elif (kind == "audio" and n.lower().endswith(AUDIO_EXT)) or \
@@ -14784,7 +15181,7 @@ class App:
         parent = os.path.dirname(path)
         return {"ok": True, "path": path, "parent": parent if parent != path else "", "dirs": dirs, "files": files,
                 "more": more, "places": places,
-                "is_model": kind == "model" and (os.path.isfile(os.path.join(path, "model.bin")) or is_vosk_dir(path))}
+                "is_model": kind == "model" and (os.path.isfile(os.path.join(path, "model.bin")) or is_vosk_dir(path) or is_tiny_dir(path))}
 
     def api_recording(self, path="", browse=False, cancel=False, speakers=0, name=None, _from=None):
         """Transcribe (and translate) an audio or video file. speakers: 0 off, -1 tell people apart, 2-8 that many people."""
@@ -15712,7 +16109,7 @@ class App:
 
     def local_state(self):
         return {"ok": True, "local": LOCAL.info(), "models": find_models(self.cfg["local_model"]),
-                "catalog": catalog_view(LOCAL_CATALOG + (CPP_CATALOG if cpp_server_path() else []) + vosk_catalog(), "stt"),
+                "catalog": catalog_view(stt_catalog(), "stt"),
                 "cpp": bool(cpp_server_path()), "download": (lambda d: dict(d.state) if d else None)(self.download),
                 "gpu": {"nvidia": has_nvidia(), "ready": gpu_pack_ready(), "mb": GPU_PACK["mb"],
                         "can": (sys.platform == "win32" or bool(os.environ.get("MA_GPU_NAMES"))) and _fw["mod"] is not None,
@@ -15794,7 +16191,8 @@ class App:
         if not c["local_model"]:
             return {"ok": False, "error": "Choose or download a model first."}
         if load_faster_whisper() is None and not (os.path.isfile(c["local_model"]) and cpp_server_path()) \
-                and not (is_vosk_dir(c["local_model"]) and vosk_lib_path()):
+                and not (is_vosk_dir(c["local_model"]) and vosk_lib_path()) \
+                and not (is_tiny_dir(c["local_model"]) and tiny_lib_path()):
             return {"ok": False, "error": "The local model engine is not included in this program version. "
                                           "Download the latest release (or build the exe again with build_exe.bat). (" + (_fw["error"] or "") + ")"}
         LOCAL.load(c["local_model"], c["local_device"])
@@ -15829,7 +16227,7 @@ class App:
             except ValueError as e:
                 return {"ok": False, "error": str(e)}
         else:
-            item = next((m for m in LOCAL_CATALOG + (CPP_CATALOG if cpp_server_path() else []) + vosk_catalog() if m["id"] == id), None)
+            item = next((m for m in stt_catalog() if m["id"] == id), None)
         if not item:
             return {"ok": False, "error": "Unknown model."}
         with self.dl_lock:                                  # a double click never starts two downloads
@@ -15859,7 +16257,7 @@ class App:
                                if chosen else f"Model '{st['id']}' downloaded. Choose it in the Model list (after the meeting, if one is running) and press Test.")
             elif st["state"] == "error":
                 self.hub.toast("error", "Download failed: " + st["error"])
-        self.download = (ZipDownload if item.get("engine") == "vosk" else ModelDownload)(item, proxy, progress)
+        self.download = ({"vosk": ZipDownload, "tiny": TinyDownload}.get(item.get("engine")) or ModelDownload)(item, proxy, progress)
         log(f"Downloading model '{item['id']}' (~{item['mb']} MB){' through ' + mask_proxy(proxy) if proxy else ''}")
         self.download.thread.start()
         return {"ok": True, "download": self.download.state}
@@ -15870,7 +16268,7 @@ class App:
         if self.recording:                              # the recording uses the local model right now
             return {"ok": False, "error": "A recording is being transcribed. Change the local model when it is done."}
         chosen, _ = model_folder(path)
-        if not chosen and is_vosk_dir(path):           # a Vosk model can be deleted even when its engine is gone
+        if not chosen and (is_vosk_dir(path) or is_tiny_dir(path)):           # a Vosk model can be deleted even when its engine is gone
             chosen = os.path.abspath(path)
         folder = os.path.dirname(chosen) if chosen and os.path.isfile(chosen) else chosen   # a whisper.cpp model: its folder
         if not folder or os.path.normcase(os.path.dirname(folder)) != os.path.normcase(os.path.abspath(MODELS_DIR)):
