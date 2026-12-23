@@ -3,7 +3,8 @@
     python tests/win_tinyasr_check.py
 
 Downloads the English-Persian model with the program's own downloader, then writes real English and Persian speech
-with the real tinyasr.dll. A site that cannot be reached is only a warning; an engine that fails is an error."""
+with the real tinyasr.dll. A site that cannot be reached is only a warning;
+a file that is not the listed one, or an engine that fails, is an error."""
 import os
 import shutil
 import sys
@@ -25,6 +26,8 @@ from tiny_real import check                                         # noqa: E402
 d = app.TinyDownload(app.TINY_CATALOG[0], "", lambda st: None)
 d.run()
 if d.state["state"] != "done":
+    if "SHA-256" in d.state["error"] or "HTTP 404" in d.state["error"]:      # the site answered: the program's list is wrong
+        sys.exit("::error::TinyASR model download is broken: " + d.state["error"])
     print("::warning::TinyASR was not checked: the model could not be downloaded -", d.state["error"])
     sys.exit(0)
 check(app, d.dest, lambda t: print("::notice::" + t))
