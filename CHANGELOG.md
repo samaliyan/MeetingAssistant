@@ -2,6 +2,27 @@
 
 All notable changes. The full user guide is in [Guide-EN.md](Guide-EN.md) and [Guide-FA.md](Guide-FA.md).
 
+## [6.46]
+
+Your meetings, your jobs, your computer.
+
+- **Past meetings** (Tools › Past meetings): a list of everything saved, with date, topic, length and size. Open any of
+  them again to read, summarize, list the tasks or export; search in the same window.
+- **Delete a meeting completely**: its text, answers, backup, kept sound, the files exported next to it and the copy kept
+  for "Continue". It cannot be undone, so it is asked first. The words of a meeting are no longer written in the log.
+- **One entry for each job** (Setup › Meeting › Job or occasion): topic, job advert, About you, answer style, technical
+  words, languages and type of meeting change together with one choice, also on the start page. A finished meeting keeps
+  the topic it had.
+- **Everything on this computer** (Setup › Services): one switch. The local models do all the work and every other
+  connection of the program is refused, not only the services. What is still missing is named. Turning it off brings the
+  earlier choices back.
+- **Decisions and tasks** (Tools): who does what, by when, and the sentence it comes from, taken word for word from the
+  transcript. Tick what is done; the list is in the meeting file and its exports.
+- A meeting file that you changed in another program while it is open here is never overwritten without a trace: your
+  version is kept next to it (ending in `.edited`).
+- **New version notice**: once a day the program asks GitHub for the newest version number and shows a link at the bottom.
+  Nothing about you is sent and nothing is installed by itself; it can be turned off in Setup › More.
+
 ## [6.45]
 
 Easier to start, easier to find.

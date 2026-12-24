@@ -2525,7 +2525,7 @@ class _RecHub:
     def __init__(self):
         self.events, self.toasts = [], []
     def publish(self, kind, **k): self.events.append((kind, k))
-    def toast(self, level, text): self.toasts.append((level, text))
+    def toast(self, level, text, log_text=None): self.toasts.append((level, text))
 
 
 def test_marks_names_and_notes_reach_the_files(app):
