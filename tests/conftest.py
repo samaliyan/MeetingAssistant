@@ -8,6 +8,7 @@ import importlib.util
 import os
 import shutil
 import sys
+import threading
 
 import pytest
 
@@ -47,6 +48,7 @@ def clean_data(request):
                 os.remove(p)
         shutil.rmtree(mod.MEETINGS_DIR, ignore_errors=True)
     wipe()
+    before = set(threading.enumerate())
     made, init = [], mod.App.__init__
 
     def tracked(self, *a, **k):
@@ -58,4 +60,7 @@ def clean_data(request):
     for a in made:                                     # its background threads end with the test, not with the whole run
         if hasattr(a, "closing"):
             a.closing.set()
+    for t in threading.enumerate():                    # and the last regular save is over before the files are cleared
+        if t.name == "ticker" and t not in before:
+            t.join(5)
     wipe()
