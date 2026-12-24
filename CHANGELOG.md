@@ -2,6 +2,10 @@
 
 All notable changes. The full user guide is in [Guide-EN.md](Guide-EN.md) and [Guide-FA.md](Guide-FA.md).
 
+## [6.50]
+
+- The language link is gone from the start page. The language of the program is changed in Setup › More › Display.
+
 ## [6.49]
 
 Small corrections after 6.48.

@@ -3837,7 +3837,6 @@ function renderEmpty(){
       <li class="tip"><span class="ck-icon">${icon("headphones")}</span><span class="ck-body"><div class="ck-title">Tip: use headphones</div><div class="ck-sub">Then your microphone does not hear the other side</div></span><button class="btn sm ghost" data-go="audio">Test audio</button></li>
     </ul>
     <div class="empty-actions">${keyOk ? `<button class="btn primary lg" id="bigStart">${icon("play")}Start meeting${kbd("start")}</button>` : `<button class="btn primary lg" id="bigWiz">${icon("play")}Guided start</button>`}${S.resume ? `<button class="btn ghost lg" id="bigResume">${icon("refresh")}Continue last meeting (${S.resume.lines} lines)</button>` : ""}</div>
-    <p class="help" style="margin-top:12px" data-raw><button class="linkbtn" id="uiSwitch">${UI === "fa" ? "English" : "نمایش برنامه به فارسی"}</button></p>
     ${S.resume ? `<p class="help" style="margin-top:12px"><button class="linkbtn" id="bigOpenLast">Open the last meeting</button> to read it, get its summary, review or export it — nothing is listened to. <button class="linkbtn" id="bigPast">All past meetings</button></p>` : ""}
   </div>`;
   box.querySelectorAll("[data-go]").forEach(b => b.onclick = () => {
@@ -3847,7 +3846,6 @@ function renderEmpty(){
   });
   const bo = $("#bigOpenLast"); if(bo) bo.onclick = async () => { const r = await api("open_last", {}); if(!r.ok) toast("warn", r.error || "Could not open it."); };
   const bs0 = $("#bigStart"), bz = $("#bigWiz"); if(bs0) bs0.onclick = () => toggleRun(false); if(bz) bz.onclick = () => openWizard();
-  $("#uiSwitch").onclick = () => { S.cfg.ui_lang = UI === "fa" ? "en" : "fa"; queueSave({ui_lang: S.cfg.ui_lang}); saveNow(); };
   const bp = $("#bigPast"); if(bp) bp.onclick = () => openSearch();
   const ep = $("#emptyProf"); if(ep) ep.onchange = () => profileDo("use", ep.value);
   const br = $("#bigResume"); if(br) br.onclick = () => toggleRun(true);
