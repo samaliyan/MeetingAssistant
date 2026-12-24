@@ -46,6 +46,7 @@ A strict check of the whole program by four independent reviewers, and what it f
 - Setup › Meeting starts with the languages, Setup › Answers with "About you". Help (?) links to the full guide.
 - Screen mode starts with only a service for "Reading the screen", and says when to try again after a limit.
 - The guides and the README were corrected where they no longer matched the program, and say what is sent to which service.
+- The teaching tip ("select words in a line …") no longer appears in the overlay, where it pushed the answer down.
 
 ## [6.43]
 

@@ -842,3 +842,10 @@ def test_the_search_snippet_holds_the_word_in_text_with_vowel_marks(app, tmp_pat
     (tmp_path / "meeting_2026-01-01_10-00-00.md").write_text("# M\n\n**[10:00:00] Them:** " + body + "\n", encoding="utf-8")
     hits, _ = app.search_meetings(str(tmp_path), "budget", 0, now=datetime.datetime(2026, 1, 5))
     assert "budget" in hits[0]["text"]
+
+
+def test_the_teaching_tip_never_covers_the_answer_in_the_overlay():
+    """The mouse goes through the overlay: a tip about selecting words is useless there and pushed the answer down."""
+    page = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "web", "index.html"), encoding="utf-8").read()
+    before = page[:page.index('"Tip: select words')]
+    assert "!OVERLAY" in before[before.rindex("!S.tipShown"):][:40]

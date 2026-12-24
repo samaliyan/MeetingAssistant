@@ -3260,7 +3260,7 @@ function markLatest(){
   S.entries.forEach(e => { if(e.source === "them" && (!best || e.t0 > best.t0)) best = e; });
   $$("#list article.entry.latest").forEach(el => { if(!best || el.id !== "e" + best.id) el.classList.remove("latest"); });
   if(best){ const el = document.getElementById("e" + best.id); if(el) el.classList.add("latest"); }
-  if(best && best.translation && !S.tipShown){
+  if(best && best.translation && !S.tipShown && !OVERLAY){
     let seen = false; try{ seen = localStorage.getItem("ma.tip.select") === "1"; }catch{}
     S.tipShown = true;
     if(!seen && (featOn("translate") || featOn("answers"))) setTimeout(() => toast("info", "Tip: select words in a line to get " + (featOn("translate") || featOn("answers") ? "their meaning in " + myLang().name + (featOn("answers") ? " or an answer about them." : ".") : "") + (S.running && keyText("pause") ? ` Press ${keyText("pause")} to pause.` : "")), 800);
