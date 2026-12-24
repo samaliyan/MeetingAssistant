@@ -212,8 +212,8 @@ button.chip:hover{filter:brightness(.97)}
 .entry.cont.has-play{--rsv:8.2rem}
 .entry.cont.latest:not(.answered){--rsv:14rem}
 .entry.cont.latest:not(.answered).has-play{--rsv:16.6rem}
-.entry.cont .orig,.entry.cont.pending .live-text{padding-inline-end:var(--rsv)}
-body.subs .entry.cont.has-tr .fa,body.subs .entry.cont.pending.has-tr .live-fa{margin-inline-end:var(--rsv)}   /* subtitle mode: the translation is the first text */
+.entry.cont .orig,.entry.cont.pending .live-text{padding-right:var(--rsv)}        /* (a side of the window, not of the sentence: its direction can be the other one) */
+body.subs .entry.cont.has-tr .fa,body.subs .entry.cont.pending.has-tr .live-fa{margin-right:var(--rsv)}   /* subtitle mode: the translation is the first text */
 .entry.cont.pending{--rsv:0px}        /* (measured below, like every grouped line: exactly the room its shown labels need) */
 .entry.turn-start{margin-top:6px}
 .ctxbar{position:absolute;inset-inline-start:14px;inset-inline-end:22px;z-index:6;background:var(--surface);border:1px solid var(--them);border-inline-start-width:4px;border-radius:12px;box-shadow:var(--shadow-lg);padding:8px 12px 6px;cursor:pointer;max-height:38%;overflow:auto}
@@ -286,7 +286,7 @@ body.ov .a-text.lines .a-s{margin-top:.2em}
 body.ov .a-label,body.ov .q-what{display:none}
 .a-fa{margin-top:18px;padding-top:14px;border-top:1px dashed var(--border-strong)}
 .a-fa-label{font-size:.72rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
-.a-fa p[dir=rtl]{margin-inline-start:auto}
+.a-fa p[dir=rtl]{margin-left:auto}
 .a-fa p{margin:0;font-family:var(--font-tr);font-size:calc(var(--answer-size) * .9);line-height:1.85;color:var(--text-2);text-align:start;max-width:66ch}
 .answer-empty{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;color:var(--muted);gap:8px;padding:20px}
 .answer-empty svg{width:34px;height:34px;color:var(--faint)}
@@ -1085,6 +1085,11 @@ pre.code{direction:ltr;text-align:left;background:var(--surface-3);border-radius
 [dir=rtl] .drawer.open{transform:none}
 html[dir=rtl] body{font-family:var(--font-fa)}
 [dir=rtl] .toggle input:checked + .switch::after{transform:translateX(-16px)}
+[dir=rtl] .entry.cont .orig,[dir=rtl] .entry.cont.pending .live-text{padding-right:0;padding-left:var(--rsv)}
+[dir=rtl] body.subs .entry.cont.has-tr .fa,[dir=rtl] body.subs .entry.cont.pending.has-tr .live-fa{margin-right:0;margin-left:var(--rsv)}
+[dir=rtl] #aSmaller,[dir=rtl] #aBigger{direction:ltr}
+[dir=rtl] .notes:not([open]) summary::after{content:"◂"}
+[dir=rtl] .entry.me{background:linear-gradient(270deg,transparent,var(--me-soft) 140%)}
 [dir=rtl] .orig,[dir=rtl] .live-text,[dir=rtl] .a-text,[dir=rtl] .pend .orig{unicode-bidi:plaintext;text-align:start}
 [dir=rtl] input.input[data-key$="_url"],[dir=rtl] input[type=password],[dir=rtl] .mono,[dir=rtl] kbd,[dir=rtl] .time{direction:ltr;unicode-bidi:isolate}
 </style>
@@ -1205,7 +1210,7 @@ html[dir=rtl] body{font-family:var(--font-fa)}
         <div class="sc-note" id="sayNote"></div>
       </div>
       <div class="endbar" id="endBar" hidden role="status"><b>Meeting saved.</b><span class="eb-acts"><button class="btn sm soft" data-end="summary" data-part="after"><span data-icon="list"></span>Summary</button><button class="btn sm ghost" data-end="tasks" data-part="after"><span data-icon="check"></span>Tasks</button><button class="btn sm ghost" data-end="feedback" data-part="after"><span data-icon="sparkles"></span>How did I do?</button><button class="btn sm ghost" data-end="export"><span data-icon="file"></span>Export</button></span><button class="cx-x" id="endX" aria-label="Hide">×</button></div>
-      <div class="newq" id="newQ" hidden role="button" tabindex="0"><b>New question</b><span id="newQText"></span><u>Show now <kbd data-k="waiting"></kbd></u></div>
+      <div class="newq" id="newQ" hidden role="button" tabindex="0"><b>New question</b><span id="newQText" dir="auto"></span><u>Show now <kbd data-k="waiting"></kbd></u></div>
       <button class="ansfail" id="ansFail" hidden></button>
       <div class="answer-body" id="answerBody"></div>
       <div class="nowstrip" id="nowStrip" aria-live="polite"></div>
@@ -2659,8 +2664,8 @@ function fitRooms(){
       return b.classList.contains("mark") || b.classList.contains("play") || b.classList.contains("whofix") ||
              (latest && (b.classList.contains("edit") || (b.classList.contains("act") && !el.classList.contains("answered"))));
     }).filter(b => b.getBoundingClientRect().width > 0);
-    const left = shown.length ? Math.min(...shown.map(b => b.getBoundingClientRect().left)) : 0;
-    const room = shown.length ? Math.max(0, Math.ceil(body.getBoundingClientRect().right - left + 6)) : 0;
+    const rects = shown.map(b => b.getBoundingClientRect()), box = body.getBoundingClientRect();
+    const room = !rects.length ? 0 : Math.max(0, Math.ceil((UI === "fa" ? Math.max(...rects.map(r => r.right)) - box.left : box.right - Math.min(...rects.map(r => r.left))) + 6));
     el.style.setProperty("--rsv", room + "px");
   }
 }
@@ -2744,10 +2749,10 @@ feed.addEventListener("scroll", updateCtx, {passive: true});
 window.addEventListener("resize", updateCtx);
 const HDR_STEPS = ["f1", "f2", "f3", "f4", "f5"];
 function headerOverflows(h){
-  const hr = h.getBoundingClientRect(), right = hr.right - parseFloat(getComputedStyle(h).paddingRight) + 1;
+  const hr = h.getBoundingClientRect(), right = hr.right - parseFloat(getComputedStyle(h).paddingRight) + 1, left = hr.left + parseFloat(getComputedStyle(h).paddingLeft) - 1;
   const bt = h.querySelector(".brand-text");
   if(bt && getComputedStyle(bt).display !== "none" && bt.scrollWidth > bt.clientWidth + 1) return true;   // the name runs under the next item
-  return [...h.children].some(k => !k.hidden && getComputedStyle(k).display !== "none" && k.getBoundingClientRect().right > right);
+  return [...h.children].some(k => !k.hidden && getComputedStyle(k).display !== "none" && (UI === "fa" ? k.getBoundingClientRect().left < left : k.getBoundingClientRect().right > right));
 }
 let hdrAt = 0;
 function fitHeader(){
@@ -5531,7 +5536,7 @@ $("#toolsBtn").onclick = ev => { ev.stopPropagation(); renderToolBtns(); const p
 function placeTools(){
   const p = $("#toolPop"), b = $("#toolsBtn").getBoundingClientRect(), below = innerHeight - b.bottom - 14, above = b.top - 14;
   const up = below < Math.min(p.scrollHeight, 420) && above > below;
-  p.style.position = "fixed"; p.style.right = Math.max(8, innerWidth - b.right - 4) + "px";
+  p.style.position = "fixed"; if(UI === "fa"){ p.style.left = Math.max(8, b.left - 4) + "px"; p.style.right = "auto"; } else p.style.right = Math.max(8, innerWidth - b.right - 4) + "px";
   p.style.top = up ? "auto" : b.bottom + 6 + "px"; p.style.bottom = up ? innerHeight - b.top + 6 + "px" : "auto";
   p.style.maxHeight = Math.max(160, up ? above : below) + "px"; p.scrollTop = 0;
 }
