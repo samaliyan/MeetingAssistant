@@ -69,7 +69,7 @@ try:
 except Exception:  # missing or libsndfile problem -> plain WAV upload
     sf = None
 
-VERSION = "6.46"
+VERSION = "6.47"
 FROZEN = bool(getattr(sys, "frozen", False))          # running as MeetingAssistant.exe
 # files that ship with the program (read-only) ...
 RES_DIR = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
@@ -233,6 +233,7 @@ DEFAULTS = {
     "speaker_device": "",
     "sensitivity": 6,            # 1 (less) .. 10 (more)
     "mic_gain": 100,             # my microphone volume inside the program, % (25..300)
+    "ui_lang": "en",             # the words of the window: en | fa (never the language of a meeting or an answer)
     "theme": "system",           # system | light | dark
     "text_size": 100,            # % of normal
     "answer_size": 24,           # px
@@ -434,7 +435,7 @@ MODES = {
                 "feedback": "This was a lecture or class: judge how well the user followed and took part, and what to review."},
 }
 CHOICES = {"answer_mode": ("smart", "fast"),
-           "theme": ("system", "light", "dark"), "local_device": ("auto", "cpu"),
+           "theme": ("system", "light", "dark"), "ui_lang": ("en", "fa"), "local_device": ("auto", "cpu"),
            "about_source": ("text", "file"), "overlay_pos": ("top", "bottom"), "meeting_mode": tuple(MODES),
            "work_mode": ("meeting", "inperson", "video", "screen"), "hotkeys": ("ctrl_alt", "ctrl_alt_shift", "off"),
            "screen_delay": ("0", "2", "3", "5", "8"), "screen_area_mode": ("screen", "window", "area", "same"),
@@ -18034,7 +18035,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(403, STALE_PAGE, "text/html; charset=utf-8")
             try:
                 with open(os.path.join(WEB_DIR, "index.html"), "r", encoding="utf-8") as f:
-                    html_text = f.read().replace("__TOKEN__", app.token)
+                    html_text = f.read()
+                if app.cfg["ui_lang"] == "fa":
+                    html_text = persian_page(html_text)
+                html_text = html_text.replace("__TOKEN__", app.token)
                 app.page_loads = getattr(app, "page_loads", 0) + 1
             except OSError:
                 return self._send(500, "web/index.html is missing", "text/plain")
@@ -18878,6 +18882,22 @@ def note_hide_failure(msg):
 
 
 HIDDEN_PROC = []            # the running hidden-window process, so the self-test can find its window
+
+
+def persian_page(page):
+    """(6.47) The same page with its Persian words: right to left, and web/fa.json inside it. Without a readable file the
+    page stays English."""
+    try:
+        with open(os.path.join(WEB_DIR, "fa.json"), "r", encoding="utf-8") as f:
+            words = json.load(f)
+        if not isinstance(words, dict):
+            raise ValueError("not a list of phrases")
+    except (OSError, ValueError) as e:
+        log("the Persian texts could not be read (the window stays English):", short(e, 120), level="warn")
+        return page
+    text = json.dumps(words, ensure_ascii=False).replace("<", "\\u003c")        # (never ends the script it is in)
+    return page.replace('<html lang="en"', '<html lang="fa" dir="rtl"', 1).replace(
+        "\n<script>\n", '\n<script type="application/json" id="uiText">' + text + "</script>\n<script>\n", 1)
 
 
 def helper_env(independent):
