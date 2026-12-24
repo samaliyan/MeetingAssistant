@@ -2,6 +2,18 @@
 
 All notable changes. The full user guide is in [Guide-EN.md](Guide-EN.md) and [Guide-FA.md](Guide-FA.md).
 
+## [6.49]
+
+Small corrections after 6.48.
+
+- **Better advice for the last problem** (Setup › More › Log): unfinished downloads, a full disk, files that cannot be
+  read, a busy local model, a service without an answer and many more now have their own advice instead of "try once
+  more"; some that named the wrong cause are corrected.
+- **PDF of a meeting that only has questions from the screen:** when those are left out, the message says so instead of
+  "The transcript is empty".
+- **Very narrow browser windows:** the buttons at the top go to a second row instead of running off the window, and the
+  active mode keeps its name there too.
+
 ## [6.48]
 
 Five small things that were still missing.

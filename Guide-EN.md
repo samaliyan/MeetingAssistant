@@ -1,4 +1,4 @@
-# Meeting Assistant — User Guide (version 6.48)
+# Meeting Assistant — User Guide (version 6.49)
 
 What was new in each version is in [CHANGELOG.md](CHANGELOG.md); longer notes on older versions are in [Guide-history-EN.md](Guide-history-EN.md).
 
