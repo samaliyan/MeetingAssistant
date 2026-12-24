@@ -428,7 +428,7 @@ try:
     appwin.destroy()
     folder.destroy()
 
-    # 9. keys from any program: the keys of Setup › Keys can be held (and given back)
+    # 9. keys from any program: the keys of Setup › More › Keys can be held (and given back)
     u.RegisterHotKey.argtypes = [wt.HWND, ctypes.c_int, wt.UINT, wt.UINT]
     u.UnregisterHotKey.argtypes = [wt.HWND, ctypes.c_int]
     held = []
@@ -437,7 +437,7 @@ try:
         if u.RegisterHotKey(None, i, mods | 0x4000, vk):
             held.append(combo)
             u.UnregisterHotKey(None, i)
-    check("keys of Setup › Keys can be held from any program", len(held) == 4, ", ".join(held))
+    check("keys of Setup › More › Keys can be held from any program", len(held) == 4, ", ".join(held))
 
     # 10. a key that types a letter with AltGr (Polish Ctrl+Alt+S = ś) is not held
     u.LoadKeyboardLayoutW.argtypes = [wt.LPCWSTR, wt.UINT]

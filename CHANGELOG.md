@@ -2,6 +2,25 @@
 
 All notable changes. The full user guide is in [Guide-EN.md](Guide-EN.md) and [Guide-FA.md](Guide-FA.md).
 
+## [6.45]
+
+Easier to start, easier to find.
+
+- **Guided start**: the first time, five short steps (what you need, languages, a service, the sound, and a try-out in
+  which the computer asks one question out loud, or you play a short video). Open it again in Setup › More.
+- **Setup has five tabs instead of eight**: Meeting, Me & answers, Sound, Services, More. What is changed seldom is in a
+  closed "Advanced" box; Features, Display, Overlay and screen sharing, Keys and Log are in More. Nothing was removed.
+- **What do you need?** (text only, text and translation, interview help) is the first choice in Setup › Meeting.
+- **More room for the answer**: the coach is one line, the question is shown once (a click shows the original), and My
+  notes shares the row of Answer now. On a normal laptop the whole answer and its meaning fit without scrolling.
+- **Test all parts** shows each result at once, tests only the parts that are on, and can be stopped.
+- When the meeting file cannot be written, **Save a copy elsewhere** puts the text in another folder.
+- Before the first picture of your screen goes to a service, the program says which one, also for the keys from any program
+  (there the second press sends it).
+- One name for the see-through window: Overlay.
+- **New short guides** (English and Persian) that begin with "Start in 5 minutes"; the long notes on older versions moved
+  to Guide-history-EN.md and Guide-history-FA.md.
+
 ## [6.44]
 
 A strict check of the whole program by four independent reviewers, and what it found.

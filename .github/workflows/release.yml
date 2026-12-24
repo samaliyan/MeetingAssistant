@@ -167,7 +167,7 @@ jobs:
           # the installer is the main download; the zip is the same program to run without installing (portable)
           mkdir -p pkg
           cp -r dist/MeetingAssistant pkg/MeetingAssistant
-          cp README.md README_FA.md Guide-EN.md Guide-FA.md LICENSE THIRD_PARTY.md "pkg/MeetingAssistant/"
+          cp README.md README_FA.md Guide-EN.md Guide-FA.md Guide-history-EN.md Guide-history-FA.md CHANGELOG.md LICENSE THIRD_PARTY.md "pkg/MeetingAssistant/"
           (cd pkg && 7z a -tzip "../dist/MeetingAssistant-${VERSION}-Windows-x64.zip" MeetingAssistant >/dev/null)
           (cd dist && sha256sum MeetingAssistant-Setup.exe "MeetingAssistant-${VERSION}-Windows-x64.zip" > SHA256SUMS.txt)
           cat dist/SHA256SUMS.txt

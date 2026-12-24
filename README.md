@@ -48,7 +48,7 @@ you are asked a question.
    are brought over by themselves.
 3. **Setup › Services**: paste a Groq API key, or add another service, or download a local model.
 4. **Setup › Meeting**: choose the meeting languages, your language and the answer language; write the topic.
-5. **Setup › Answers › About you**: your background (your CV can go there).
+5. **Setup › Me & answers › About you**: your background (your CV can go there).
 6. Press **Start** (F9).
 
 Everything the program saves (settings, meetings, log, models) stays in a `Data` folder next to the exe
@@ -93,7 +93,7 @@ Each task can use a different service; Groq can act as a backup when another ser
 
 - **Use headphones.** Otherwise your microphone also hears the other side.
 - A headset microphone close to your mouth keeps background noise out. In noisy places lower
-  **Setup › Audio › Microphone sensitivity**.
+  **Setup › Sound › Microphone sensitivity**.
 - In **What is this meeting about?** keep the first line short (it also guides speech recognition); paste the job
   description or other details below it.
 - Fill in **About you**. Answers use only those facts about you and write a placeholder like `[years]` for anything

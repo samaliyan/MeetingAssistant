@@ -254,7 +254,8 @@ body.subs .entry.cont.has-tr .fa,body.subs .entry.cont.pending.has-tr .live-fa{m
 .answer-card > :not(.answer-body){flex-shrink:0}
 .answer-card > .coach,.answer-card > .saycard,.answer-card > .notes{flex-shrink:1;min-height:0;overflow:auto}   /* these give way first */
 .answer-card > .coach:not(.compact){flex-shrink:0}      /* (6.44) opened details were squeezed to one cut-off line */
-.answer-card .notes[open]{max-height:30%}
+.answer-card > .coach.compact{flex-shrink:0;padding-block:5px}
+.answer-card .notes[open]{max-height:40%;flex-shrink:0} .answer-card .notes[open] textarea{min-height:64px;height:64px}
 .answer-body.more{-webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - 18px),transparent);mask-image:linear-gradient(to bottom,#000 calc(100% - 18px),transparent)}
 .q-block{padding:8px 12px;border-radius:12px;background:var(--surface-2);border:1px solid var(--border);margin-bottom:10px}
 .q-label{font-size:.72rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:6px;display:flex;gap:6px}
@@ -371,10 +372,17 @@ body.ov.subs #ovSub{flex:1 1 auto;min-height:0;display:flex;flex-direction:colum
 #ovSub .sl.src{font-weight:400;color:#cfd6e2}
 #ovSub .sl.live::after{content:" …";opacity:.6}
 #ovSub .sub-empty{color:#c9d0db;opacity:.75;font-size:.9rem;text-align:center}
-.coach{max-height:min(34vh,40%);overflow-y:auto;flex:none;padding:8px 14px;border-bottom:1px solid var(--border);background:var(--surface-2);display:grid;gap:6px;font-size:.88rem}
+.coach{max-height:min(34vh,40%);overflow-y:auto;flex:none;padding:8px 14px;border-bottom:1px solid var(--border);background:var(--surface-2);display:grid;grid-template-columns:minmax(0,1fr);gap:6px;font-size:.88rem}
 .coach.compact .co-body > :not(#coHelp){display:none}
 .co-one{display:none;height:1.55em;line-height:1.55em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--text-2);cursor:pointer}
 .coach.compact .co-one{display:block}
+/* (6.45) the answer gets the room: the coach is one line, the question is shown once, My notes shares the row of Answer now */
+.co-top .co-one{flex:1 1 0;min-width:0} .coach.compact .co-live{flex:0 1 auto;max-width:46%}
+body:not(.ov):not(.focus) #answerBody:not(.scr) .q-block:not(.open):has(.q-fa) .q-orig{display:none}
+body:not(.ov):not(.f-answers-off) .answer-card{position:relative}
+body:not(.ov) .answer-foot:has(+ .notes:not([hidden]):not([open])){padding-inline-end:9.5em}
+body:not(.ov):not(.f-answers-off) .answer-foot + .notes:not([open]){position:absolute;inset-inline-end:0;bottom:0;border:0;padding:10px 14px;overflow:visible;white-space:nowrap}
+body:not(.f-answers-off) .answer-foot + .notes:not([open]) :is(.n-last,.n-state){display:none}
 .co-one.alert{color:var(--danger);font-weight:600} .co-one.over{color:var(--warn);font-weight:600}
 .co-name{font-size:.78rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);flex:none}
 .co-top .co-more kbd{margin-inline-start:4px}
@@ -529,6 +537,8 @@ body.drawer-open .toasts{right:calc(min(560px,100vw) + 16px)}   /* never on top 
 .tab.active{color:var(--accent);border-bottom-color:var(--accent)}
 .tab .warn-dot{width:7px;height:7px;border-radius:50%;background:var(--danger)}
 .drawer-body{flex:1;overflow-y:auto;padding:18px 20px 28px}
+details.adv > summary{padding:10px 14px} details.more .opt-body{gap:18px}
+.step-num svg{width:14px;height:14px}
 .pane{display:none;flex-direction:column;gap:20px}
 .pane.active{display:flex}
 .field{display:flex;flex-direction:column;gap:7px}
@@ -551,6 +561,12 @@ textarea.input{resize:vertical;min-height:76px}
 .lchip button{border:0;background:transparent;color:var(--muted);width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:1rem;line-height:1}
 .lchip button:hover{background:var(--surface);color:var(--text)}
 .langs select.input{width:auto;min-width:170px;padding:6px 10px}
+.wiz-card{width:min(620px,100%)} .wiz-card .modal-body{display:flex;flex-direction:column;gap:16px;min-height:330px;padding:18px 22px}
+.wiz-p{margin:0;line-height:1.55;color:var(--text-2)} .wiz-foot{display:flex;align-items:center;gap:8px;padding:12px 18px} .wiz-foot .spacer{flex:1}
+.wiz-dots{display:inline-flex;gap:6px;margin-right:8px} .wiz-dots i{width:8px;height:8px;border-radius:50%;background:var(--border-strong)} .wiz-dots i.on{background:var(--accent);width:20px;border-radius:5px} .wiz-dots i.done{background:var(--accent)}
+.wiz-cards{display:grid;gap:10px} .wiz-c{display:grid;grid-template-columns:26px 1fr;gap:2px 12px;align-items:center;text-align:left;padding:14px 16px;border:1.5px solid var(--border-strong);border-radius:12px;background:var(--surface)}
+.wiz-c svg{grid-row:1/3;width:22px;height:22px;color:var(--accent)} .wiz-c span{color:var(--muted);font-size:.86rem} .wiz-c:hover{border-color:var(--accent)} .wiz-c.on{border-color:var(--accent);background:var(--accent-soft)}
+.wiz-ol{margin:0;padding-left:20px;line-height:1.8} .wiz-tabs{align-self:flex-start} .wiz-sound{display:flex;flex-direction:column;gap:16px} .wiz-try{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
 .br-card{width:min(680px,100%);height:min(620px,calc(100vh - 32px))}
 .br-bar{display:flex;gap:6px;align-items:center;padding:10px 16px 6px}
 .br-bar .input{flex:1;min-width:0;padding:7px 10px;font-family:var(--mono);font-size:.82rem}
@@ -1083,7 +1099,7 @@ pre.code{direction:ltr;text-align:left;background:var(--surface-3);border-radius
     <button class="btn sm" id="mbHold" hidden title="Hold this button (or Right Ctrl) while you speak: those words are yours"><span data-icon="mic"></span>Hold while I speak</button>
     <button class="btn sm primary" id="mbArea" hidden><span data-icon="crop"></span>Draw an area <kbd data-k="area"></kbd></button>
     <button class="btn sm" id="mbScreen" hidden><span data-icon="monitor"></span>Whole screen</button>
-    <button class="btn sm" id="mbOverlay"><span data-icon="eye"></span><span id="mbOverlayLabel">Show over the video</span></button>
+    <button class="btn sm" id="mbOverlay"><span data-icon="eye"></span><span id="mbOverlayLabel">Overlay over the video</span></button>
     <button class="btn sm ghost" id="mbLeave">Back to meeting mode</button>
   </div>
   <div class="banner" id="banner" hidden></div>
@@ -1133,8 +1149,7 @@ pre.code{direction:ltr;text-align:left;background:var(--surface-3);border-radius
         <button class="btn sm ghost keep-label" id="focusBtn" data-title-k="Focus: only the question, its answer and the coach, big — the full transcript is hidden ({focus})"><span data-icon="focus"></span><span class="hide-sm" id="focusLabel">Focus</span><kbd class="hide-sm" data-k="focus"></kbd></button>
       </div>
       <div class="coach" id="coach" hidden>
-        <div class="co-top"><b class="co-name">Coach</b><div class="co-live" id="coLive" aria-live="polite"></div><button class="co-more" id="coAskTop" data-title-k="Ask the coach what to do now ({coach})">Ask <kbd data-k="coach"></kbd></button><button class="co-more" id="coMore" aria-expanded="false">Details</button></div>
-        <div class="co-one" id="coOne" role="button" tabindex="0" title="Open the coach's details"></div>
+        <div class="co-top"><b class="co-name">Coach</b><div class="co-live" id="coLive" aria-live="polite"></div><div class="co-one" id="coOne" role="button" tabindex="0" title="Open the coach's details"></div><button class="co-more" id="coAskTop" data-title-k="Ask the coach what to do now ({coach})">Ask <kbd data-k="coach"></kbd></button><button class="co-more" id="coMore" aria-expanded="false">Details</button></div>
         <div class="co-body" id="coBody">
           <div class="co-how" id="coHow" hidden></div>
           <div class="co-chips" id="coChips"></div>
@@ -1180,6 +1195,7 @@ pre.code{direction:ltr;text-align:left;background:var(--surface-3);border-radius
     <span class="sb" id="sbMode" title="How the other side's words are written"></span>
     <span class="sb" id="sbQuota"></span>
     <span class="sb" id="sbUsage"></span>
+    <button class="linkbtn" id="sbUnsaved" hidden style="color:var(--danger)" title="The meeting file cannot be written now">Not saved — save a copy</button>
     <span class="sb sb-right" id="sbSave"></span>
     <span class="sb ver" id="sbVer" title="Program version"></span>
   </footer>
@@ -1193,28 +1209,24 @@ pre.code{direction:ltr;text-align:left;background:var(--surface-3);border-radius
     <button class="btn icon ghost" id="closeDrawer" aria-label="Close"><span data-icon="x"></span></button>
   </div>
   <nav class="tabs" id="tabs">
-    <button class="tab" data-tab="features">Features</button>
     <button class="tab" data-tab="meeting">Meeting</button>
-    <button class="tab" data-tab="answers">Answers</button>
-    <button class="tab" data-tab="audio">Audio</button>
+    <button class="tab" data-tab="answers">Me &amp; answers</button>
+    <button class="tab" data-tab="audio">Sound</button>
     <button class="tab" data-tab="connection">Services<span class="warn-dot" id="keyDot" hidden></span></button>
-    <button class="tab" data-tab="display">Display</button>
-    <button class="tab" data-tab="keys">Keys</button>
-    <button class="tab" data-tab="log">Log<span class="warn-dot" id="logDot" hidden></span></button>
+    <button class="tab" data-tab="more">More<span class="warn-dot" id="logDot" hidden></span></button>
   </nav>
   <div class="drawer-body">
     <!-- MEETING -->
-    <section class="pane" data-pane="features">
-      <div class="help" style="margin-bottom:10px">Turn on only what you use. A part that is off is hidden, sends nothing and needs no service. <b>Speech to text</b> is always on.</div>
-      <div class="note-box" id="featSubsNote" hidden><span data-icon="info"></span><span><b>Video mode (subtitles) is on.</b> Only translation, the overlay and files work now; the other parts are paused. Your choices below are kept and work again when you press <b>Meeting</b> at the top to go back to meeting mode.</span></div>
-      <div class="presets" role="group" aria-label="Ready choices">
-        <button class="btn sm" data-preset="text"><span data-icon="text"></span><span>Text only</span></button>
-        <button class="btn sm" data-preset="translate"><span data-icon="globe"></span><span>Text + translation</span></button>
-        <button class="btn sm" data-preset="all"><span data-icon="sparkles"></span><span>Full interview help</span></button>
-      </div>
-      <div class="feat-list" id="featList"></div>
-    </section>
     <section class="pane" data-pane="meeting">
+      <div class="field">
+        <span class="label">What do you need?</span>
+        <div class="presets" role="group" aria-label="Ready choices">
+          <button class="btn sm" data-preset="text"><span data-icon="text"></span><span>Text only</span></button>
+          <button class="btn sm" data-preset="translate"><span data-icon="globe"></span><span>Text + translation</span></button>
+          <button class="btn sm" data-preset="all"><span data-icon="sparkles"></span><span>Interview help</span></button>
+        </div>
+        <div class="help" id="presetHelp"></div>
+      </div>
       <div class="field">
         <span class="label">Languages spoken in the meeting</span>
         <div class="langs" id="langChips"></div>
@@ -1235,7 +1247,7 @@ pre.code{direction:ltr;text-align:left;background:var(--surface-3);border-radius
           <button class="pchip" data-fill="context" data-text="Job interview for an IT Manager position. Topics: team leadership, infrastructure, security, budgeting.">IT manager</button>
           <button class="pchip" data-fill="context" data-text="Business meeting with a client.">Client meeting</button>
         </div>
-        <div class="help">First line: a short topic (it also helps recognition of technical words). Below it you can paste more — the job description, the company, what they are looking for. Answers are tailored to all of it. Facts about yourself go in Setup › Answers › About you.</div>
+        <div class="help">First line: a short topic (it also helps recognition of technical words). Below it you can paste more — the job description, the company, what they are looking for. Answers are tailored to all of it. Facts about yourself go in Setup › Me & answers › About you.</div>
       </div>
       <div class="field">
         <label for="fJobAd">Job advert (optional)</label>
@@ -1247,6 +1259,9 @@ pre.code{direction:ltr;text-align:left;background:var(--surface-3);border-radius
         <select class="input" id="fMode" data-key="meeting_mode"></select>
         <div class="help">Changes how answers, the summary and the review are written (for example an HR interview uses the STAR method; a work meeting suggests decisions and action items).</div>
       </div>
+      <details class="more adv">
+        <summary><div class="opt-text"><b>Advanced</b><p>Technical words, names on screen, several speakers, the meeting reminder, scores.</p></div><span class="chev"></span></summary>
+        <div class="opt-body">
       <div class="field">
         <label for="fGloss">Technical words</label>
         <textarea class="input" id="fGloss" data-key="glossary" rows="3" placeholder="OSPF, BGP, RMAN, Data Guard, kubectl …"></textarea>
@@ -1261,6 +1276,8 @@ pre.code{direction:ltr;text-align:left;background:var(--surface-3);border-radius
         <div class="field"><label for="fThem">Other side's name</label><input class="input" id="fThem" data-key="them_label" maxlength="24"></div>
       </div>
       <label class="toggle"><input type="checkbox" data-key="diarize"><span class="switch"></span><span class="tt"><b>Tell the other speakers apart</b><span>Names several people on the other side (Interviewer, Interviewer 2 …). Works with Deepgram live only; applies from the next Start.</span></span></label>
+        </div>
+      </details>
     </section>
 
     <!-- ANSWERS -->
@@ -1296,10 +1313,15 @@ pre.code{direction:ltr;text-align:left;background:var(--surface-3);border-radius
           <button class="opt" data-val="smart"><b><span data-icon="sparkles"></span>Deeper</b><span>Stronger model for hard technical questions. About half a second slower.</span></button>
         </div>
       </div>
+      <details class="more adv">
+        <summary><div class="opt-text"><b>Advanced</b><p>One sentence per line, the meaning under the answer, my own lines, test mode.</p></div><span class="chev"></span></summary>
+        <div class="opt-body">
       <label class="toggle" data-part="answers"><input type="checkbox" data-key="answer_lines"><span class="switch"></span><span class="tt"><b>Each sentence of the answer on its own line</b><span>Easier to keep your place while you speak. Off: one paragraph, as before.</span></span></label>
       <label class="toggle" data-part="answers"><input type="checkbox" data-key="answer_fa"><span class="switch"></span><span class="tt"><b>Show the meaning of each answer in <span class="myl">Persian</span></b><span>Appears under the answer, after it is written.</span></span></label>
       <label class="toggle" data-part="translate"><input type="checkbox" data-key="translate_me"><span class="switch"></span><span class="tt"><b>Translate my own lines too</b><span>A <span class="myl">Persian</span> translation under what you say (the other side's lines are always translated).</span></span></label>
       <label class="toggle" data-part="answers"><input type="checkbox" data-key="answer_me"><span class="switch"></span><span class="tt"><b>Test mode: answer my own questions too</b><span>Turn on to practise alone — ask a question into your microphone. Turn off for real meetings.</span></span></label>
+        </div>
+      </details>
     </section>
 
     <!-- AUDIO -->
@@ -1322,6 +1344,17 @@ pre.code{direction:ltr;text-align:left;background:var(--surface-3);border-radius
         </div>
         <div class="input-row"><button class="btn sm" id="monitorBtn"><span data-icon="play"></span><span>Test for 30 seconds</span></button><span class="help" id="monitorHelp" style="align-self:center">Speak, and play a video — both bars should move.</span></div>
       </div>
+      <label class="toggle"><input type="checkbox" data-key="transcribe_me"><span class="switch"></span><span class="tt"><b>Transcribe my voice</b><span>Your own words are written and saved too.</span></span></label>
+      <div class="field" id="voiceField" style="margin-top:14px">
+        <span class="label">Your voice (in-person mode)</span>
+        <div class="help">In person one microphone hears everyone. The program tells your voice from the others by its sound (kept only on this computer). Learn it once; while you speak you can also hold <kbd>Right Ctrl</kbd> — that line is yours, and it learns from it. A wrong line: press <b>This is me</b> / <b>Not me</b> on it.</div>
+        <div class="help" id="voiceState" style="margin-top:6px"></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="btn sm" id="voiceLearnBtn"><span data-icon="mic"></span><span id="voiceLearnLabel">Learn my voice (10 s)</span></button><button class="btn sm ghost" id="voiceTestBtn" hidden><span data-icon="check"></span>Test my voice</button><button class="btn sm ghost" id="voiceForgetBtn">Forget my voice</button></div>
+      </div>
+      <label class="toggle"><input type="checkbox" data-key="save_audio"><span class="switch"></span><span class="tt"><b>Keep the sound of meetings</b><span>Starts with the next meeting. After the meeting, the ▶ button on a line plays what was said, while that meeting is on screen (about 7 MB an hour, saved next to the meeting file). Nothing is kept while the meeting is paused. Ask the other side if recording is allowed.</span></span></label>
+      <details class="more adv">
+        <summary><div class="opt-text"><b>Advanced</b><p>Microphone sensitivity and volume.</p></div><span class="chev"></span></summary>
+        <div class="opt-body">
       <div class="field">
         <label for="fSens">Microphone sensitivity</label>
         <div class="range-row"><span>Less</span><input type="range" id="fSens" min="1" max="10" step="1" data-key="sensitivity"><span>More</span></div>
@@ -1332,15 +1365,8 @@ pre.code{direction:ltr;text-align:left;background:var(--surface-3);border-radius
         <div class="range-row"><span>Quieter</span><input type="range" id="fGain" min="25" max="300" step="5" data-key="mic_gain"><span>Louder</span></div>
         <div class="help">Makes your own voice louder or quieter inside the program (it does not change Windows). Raise it if your voice is weak, lower it if you are too loud.</div>
       </div>
-      <label class="toggle"><input type="checkbox" data-key="transcribe_me"><span class="switch"></span><span class="tt"><b>Transcribe my voice</b><span>Your own words are written and saved too.</span></span></label>
-      <div class="field" id="voiceField" style="margin-top:14px">
-        <span class="label">Your voice (in-person mode)</span>
-        <div class="help">In person one microphone hears everyone. The program tells your voice from the others by its sound (kept only on this computer). Learn it once; while you speak you can also hold <kbd>Right Ctrl</kbd> — that line is yours, and it learns from it. A wrong line: press <b>This is me</b> / <b>Not me</b> on it.</div>
-        <div class="help" id="voiceState" style="margin-top:6px"></div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="btn sm" id="voiceLearnBtn"><span data-icon="mic"></span><span id="voiceLearnLabel">Learn my voice (10 s)</span></button><button class="btn sm ghost" id="voiceTestBtn" hidden><span data-icon="check"></span>Test my voice</button><button class="btn sm ghost" id="voiceForgetBtn">Forget my voice</button></div>
-      </div>
-      <label class="toggle"><input type="checkbox" data-key="save_audio"><span class="switch"></span><span class="tt"><b>Keep the sound of meetings</b><span>Starts with the next meeting. After the meeting, the ▶ button on a line plays what was said, while that meeting is on screen (about 7 MB an hour, saved next to the meeting file). Nothing is kept while the meeting is paused. Ask the other side if recording is allowed.</span></span></label>
-
+        </div>
+      </details>
     </section>
 
     <!-- CONNECTION (services) -->
@@ -1360,7 +1386,7 @@ pre.code{direction:ltr;text-align:left;background:var(--surface-3);border-radius
         <div id="selfResults" class="test-results ov-results"></div></div>
 
       <div class="step">
-        <div class="step-head"><span class="step-num">1</span><div><h3>Your services</h3>
+        <div class="step-head"><span class="step-num"><span data-icon="key"></span></span><div><h3>Your services</h3>
           <p>At least one is needed. <b>Groq</b> is free and can do everything, but it is not required — any other service can do all of the work, or share it.</p></div></div>
 
         <div class="svc-card" id="groqCard">
@@ -1407,9 +1433,11 @@ pre.code{direction:ltr;text-align:left;background:var(--surface-3);border-radius
         <div class="help">Any service that uses the standard OpenAI format works, including Iranian ones paid in Rial. After adding: paste its key, press <b>Test</b> — it then shows what the service can do.</div>
       </div>
 
-      <div class="step">
-        <div class="step-head"><span class="step-num">2</span><div><h3>Who does what</h3>
-          <p>Choose a service for each task. For Groq the best free model is chosen automatically; for other services the <b>Use it for…</b> button (after Test) fills in the model.</p></div></div>
+      <details class="more" id="optWho">
+        <summary><span class="opt-ic"><span data-icon="list"></span></span><div class="opt-text"><b>Who does what</b><span class="opt-state" id="whoSummary"></span>
+          <p>Only needed with more than one service: choose one for each task.</p></div><span class="chev"></span></summary>
+        <div class="opt-body">
+          <div class="help">For Groq the best free model is chosen automatically; for other services the <b>Use it for…</b> button (after Test) fills in the model.</div>
         <div class="assign">
           <div class="arow"><span class="astat" data-stat="stt"></span><span class="alabel">Speech to text</span><select class="input select" data-assign="stt"></select><input class="input" data-model="stt" list="dl-stt" spellcheck="false"><datalist id="dl-stt"></datalist></div>
           <div class="arow"><span class="astat" data-stat="tr"></span><span class="alabel">Translation</span><select class="input select" data-assign="tr"></select><input class="input" data-model="tr" list="dl-tr" spellcheck="false"><datalist id="dl-tr"></datalist></div>
@@ -1418,8 +1446,8 @@ pre.code{direction:ltr;text-align:left;background:var(--surface-3);border-radius
         <div class="arow" id="screenRow" data-part="screen" style="margin-top:12px"><span class="astat"></span><span class="alabel">Reading the screen</span><select class="input select" id="scrProv" data-key="screen_provider"></select><input class="input" data-key="screen_model" list="dl-scr" spellcheck="false" placeholder="Model that reads pictures — empty = pick automatically"><datalist id="dl-scr"><option value="gpt-4o-mini"><option value="gpt-4.1-mini"><option value="gemini-2.5-flash"><option value="qwen/qwen3.8-27b"><option value="meta-llama/llama-4-scout-17b-16e-instruct"></datalist></div>
         <div data-part="screen"><div class="help" style="margin:4px 0 8px">Used by Tools › Read my screen. It needs an online service whose model can read pictures; the local models cannot. What is read (the whole screen, the window in front or an area you draw) and the delay are chosen in Read my screen itself. The screen is read only when you ask for it — never because of something said in the meeting.</div></div>
         <label class="toggle" id="backupRow"><input type="checkbox" data-key="use_backup"><span class="switch"></span><span class="tt"><b>Use Groq as a backup</b><span id="backupHelp">If a chosen service fails or runs out of credit, Groq continues so the meeting never stops.</span></span></label>
-      </div>
-
+        </div>
+      </details>
 
       <div class="opt-title">Optional</div>
 
@@ -1533,8 +1561,19 @@ pre.code{direction:ltr;text-align:left;background:var(--surface-3);border-radius
       </details>
     </section>
 
-    <!-- DISPLAY -->
-    <section class="pane" data-pane="display">
+    <!-- MORE: what is changed seldom, each in its own closed box (6.45: Features, Display, Keys and Log were tabs) -->
+    <section class="pane" data-pane="more">
+      <details class="more sub" data-sub="features">
+        <summary><span class="opt-ic"><span data-icon="list"></span></span><div class="opt-text"><b>Features</b><p>Turn single parts of the program on or off.</p></div><span class="chev"></span></summary>
+        <div class="opt-body">
+      <div class="help" style="margin-bottom:10px">Turn on only what you use. A part that is off is hidden, sends nothing and needs no service. <b>Speech to text</b> is on in every mode except Screen.</div>
+      <div class="note-box" id="featSubsNote" hidden><span data-icon="info"></span><span><b>Video mode (subtitles) is on.</b> Only translation, the overlay and files work now; the other parts are paused. Your choices below are kept and work again when you press <b>Meeting</b> at the top to go back to meeting mode.</span></div>
+      <div class="feat-list" id="featList"></div>
+        </div>
+      </details>
+      <details class="more sub" data-sub="display">
+        <summary><span class="opt-ic"><span data-icon="eye"></span></span><div class="opt-text"><b>Display</b><p>Light or dark, and the size of the text.</p></div><span class="chev"></span></summary>
+        <div class="opt-body">
       <div class="field">
         <span class="label">Theme</span>
         <div class="seg" data-key="theme"><button data-val="system">System</button><button data-val="light">Light</button><button data-val="dark">Dark</button></div>
@@ -1544,17 +1583,22 @@ pre.code{direction:ltr;text-align:left;background:var(--surface-3);border-radius
         <div class="range-row"><span>A</span><input type="range" id="fSize" min="80" max="170" step="5" data-key="text_size"><span style="font-size:1.3em">A</span></div>
         <div class="help">Shortcuts: <kbd>Ctrl</kbd> <kbd>+</kbd> and <kbd>Ctrl</kbd> <kbd>−</kbd>. The answer has its own size buttons (A− / A+).</div>
       </div>
+        </div>
+      </details>
+      <details class="more sub" data-sub="overlay">
+        <summary><span class="opt-ic"><span data-icon="layers"></span></span><div class="opt-text"><b>Overlay and screen sharing</b><p>The see-through window, and what others see when you share your screen.</p></div><span class="chev"></span></summary>
+        <div class="opt-body">
       <div class="field">
         <div data-part="overlay">
-        <label for="fOvA">Overlay: how see-through the window is <b id="ovAVal">65%</b></label>
+        <label class="label" for="fOvA">Overlay: how see-through the window is <b id="ovAVal">65%</b></label>
         <div class="range-row"><span>More see-through</span><input type="range" id="fOvA" min="30" max="100" step="5" data-key="overlay_alpha"><span>More solid</span></div>
-        <label for="fOvT" style="margin-top:8px">Overlay: how strong the words are <b id="ovTVal">85%</b></label>
+        <label class="label" for="fOvT" style="margin-top:8px">Overlay: how strong the words are <b id="ovTVal">85%</b></label>
         <div class="range-row"><span>Fainter</span><input type="range" id="fOvT" min="60" max="100" step="5" data-key="overlay_text"><span>Stronger</span></div>
         <div class="seg" data-key="overlay_pos" style="margin-top:8px"><button data-val="top">Top of the screen</button><button data-val="bottom">Bottom of the screen</button></div>
         </div>
         <label class="toggle" style="margin-top:8px"><input type="checkbox" data-key="subtitles"><span class="switch"></span><span class="tt"><b>Video mode — subtitles (film, video, audio)</b><span>For something playing on this computer, not a meeting: only the computer's sound is used (not your microphone), each line shows only its translation, and the overlay shows the last two lines in large letters at the bottom. Answers, coach and the like are paused. The same as the Video button at the top (before a meeting)<span data-has-k="g_subs">, or <kbd data-k="g_subs"></kbd> while the overlay is on</span>.</span></span></label>
         <label class="toggle" style="margin-top:8px" data-part="overlay"><input type="checkbox" data-key="overlay_hide"><span class="switch"></span><span class="tt"><b>Hide the overlay from screen sharing</b><span>Others in a call cannot see it (Windows 10 version 2004 or newer).</span></span></label>
-        <div class="help">Turn it on with the Overlay button<span data-has-k="g_overlay"> or <kbd data-k="g_overlay"></kbd></span>. The normal window is minimized and a see-through window shows what they said, the answer and one line from the coach. The mouse and keyboard go to the program under it.<span data-has-k="g_more"> More / less solid: <kbd data-k="g_more"></kbd> / <kbd data-k="g_less"></kbd>.</span><span data-has-k="g_subs"> Subtitles on / off: <kbd data-k="g_subs"></kbd>.</span> To move it: <span data-has-k="g_move"><kbd data-k="g_move"></kbd> (with keys from any program off: </span><kbd>Ctrl+Alt+Shift+M</kbd><span data-has-k="g_move">)</span>, then drag it with the mouse or use the arrow keys (<kbd>Home</kbd> / <kbd>End</kbd> = bigger / smaller); the same keys again (or <kbd>Esc</kbd>, or 30 seconds without moving) lock it in place. All keys: Setup › Keys.</div>
+        <div class="help">Turn it on with the Overlay button<span data-has-k="g_overlay"> or <kbd data-k="g_overlay"></kbd></span>. The normal window is minimized and a see-through window shows what they said, the answer and one line from the coach. The mouse and keyboard go to the program under it.<span data-has-k="g_more"> More / less solid: <kbd data-k="g_more"></kbd> / <kbd data-k="g_less"></kbd>.</span><span data-has-k="g_subs"> Subtitles on / off: <kbd data-k="g_subs"></kbd>.</span> To move it: <span data-has-k="g_move"><kbd data-k="g_move"></kbd> (with keys from any program off: </span><kbd>Ctrl+Alt+Shift+M</kbd><span data-has-k="g_move">)</span>, then drag it with the mouse or use the arrow keys (<kbd>Home</kbd> / <kbd>End</kbd> = bigger / smaller); the same keys again (or <kbd>Esc</kbd>, or 30 seconds without moving) lock it in place. All keys: Setup › More › Keys.</div>
       </div>
       <div class="field">
         <span class="label">Screen sharing</span>
@@ -1563,9 +1607,11 @@ pre.code{direction:ltr;text-align:left;background:var(--surface-3);border-radius
         <div class="hide-test" id="hideTestRow" hidden><button class="btn sm ghost" id="hideTestBtn"><span data-icon="eye"></span>Test it now</button><span class="help" id="hideTestResult"></span></div>
         <div class="warn-box"><span data-icon="alert"></span><span><b>Please read.</b> Some companies and interviewers forbid the use of an assistant during interviews and may treat it as cheating. Hiding the window does not make its use allowed. Use it only where it is permitted, and follow the rules of the company or school.</span></div>
       </div>
-    </section>
-    <!-- KEYS (6.37) -->
-    <section class="pane" data-pane="keys">
+        </div>
+      </details>
+      <details class="more sub" data-sub="keys">
+        <summary><span class="opt-ic"><span data-icon="zap"></span></span><div class="opt-text"><b>Keys</b><p>Change the shortcut keys, also those that work from any program.</p></div><span class="chev"></span></summary>
+        <div class="opt-body">
       <div class="callout"><span data-icon="info"></span><div>Click a key, then press the new keys. <b>Esc</b> keeps the old one, <b>Backspace</b> leaves the action without a key.</div></div>
       <div class="field">
         <span class="label">In this window</span>
@@ -1581,9 +1627,11 @@ pre.code{direction:ltr;text-align:left;background:var(--surface-3);border-radius
         <div class="help">These stay as they are: Ctrl+, opens Setup · Ctrl + and Ctrl − change the text size · Esc closes · in move mode of the see-through window the arrows move it and Home / End make it bigger / smaller (also Ctrl+Alt+Shift+arrows).</div>
         <button class="btn sm ghost" id="keysReset" type="button"><span data-icon="refresh"></span>Reset all keys</button>
       </div>
-    </section>
-    <!-- LOG -->
-    <section class="pane log-pane" data-pane="log">
+        </div>
+      </details>
+      <details class="more sub" data-sub="log">
+        <summary><span class="opt-ic"><span data-icon="text"></span></span><div class="opt-text"><b>Log</b><p>For finding a problem: what the program did.</p></div><span class="chev"></span></summary>
+        <div class="opt-body">
       <div class="callout"><span data-icon="info"></span><div>Everything the program does is written here. If something does not work, press <b>Check audio devices</b>, then <b>Copy log</b> and send the text for help.</div></div>
       <div class="input-row log-actions">
         <button class="btn sm" id="diagBtn"><span data-icon="headphones"></span><span>Check audio devices</span></button>
@@ -1593,6 +1641,9 @@ pre.code{direction:ltr;text-align:left;background:var(--surface-3);border-radius
       </div>
       <div class="seg log-filter" id="logFilter"><button data-val="all" class="on">All</button><button data-val="problems">Problems only</button></div>
       <pre class="logbox" id="logBox" dir="ltr"></pre>
+        </div>
+      </details>
+      <button class="btn ghost" id="wizAgain" style="align-self:flex-start"><span data-icon="play"></span><span>Open the guided start again</span></button>
     </section>
   </div>
   <div class="drawer-foot">
@@ -1670,6 +1721,13 @@ pre.code{direction:ltr;text-align:left;background:var(--surface-3);border-radius
       <button class="btn icon ghost" id="vmClose" aria-label="Close"><span data-icon="x"></span></button></div>
     <div class="vm-body" id="vmBody"></div>
     <div class="vm-foot" id="vmFoot"></div>
+  </div>
+</div>
+<div class="modal" id="wizModal" hidden>
+  <div class="modal-card wiz-card" role="dialog" aria-modal="true" aria-labelledby="wizTitle">
+    <div class="modal-head"><h2 id="wizTitle"></h2><span class="spacer"></span><span class="wiz-dots" id="wizDots" aria-hidden="true"></span><button class="btn icon ghost" id="wizClose" aria-label="Close"><span data-icon="x"></span></button></div>
+    <div class="modal-body" id="wizBody"></div>
+    <div class="modal-note wiz-foot"><button class="btn ghost" id="wizBack">Back</button><span class="spacer"></span><button class="btn primary lg" id="wizNext"></button></div>
   </div>
 </div>
 <div class="modal" id="findModal" hidden>
@@ -1821,6 +1879,7 @@ function handle(m){
     case "hello": S.fbBusy = false; S.scrBusy = false; return onHello(m);
     case "config": S.cfg = Object.assign(m.config, inflightSave, pendingSave); if(m.proxy) S.proxy = m.proxy; applyConfig(); fillDrawer(false); return;   // (a change still on its way is not undone)
     case "running": if(!m.running) S.paused = false;
+      if(m.running && !OVERLAY && wizOpen()) closeWizard();              // (F9 while it is open: a meeting is never hidden)
       if(S.running && !m.running && !OVERLAY) S.endShow = true;          // the meeting just ended: what to do next
       if(m.running) S.endShow = false;
       $("#endBar").hidden = !(S.endShow && !m.running && !m.stopping && S.entries.size); if(S.running !== m.running) setTimeout(renderAnswer, 0); S.running=m.running; S.stopping=m.stopping; S.monitoring=m.monitoring; S.startedAt=m.started_at; if(m.session_file) S.sessionFile=m.session_file; S.resume=m.resume||null; if(m.has_audio !== undefined) S.hasAudio = !!m.has_audio; if(m.running) stopPlay(); renderRunning(); refreshPlay(); return;
@@ -1829,7 +1888,10 @@ function handle(m){
     case "entry": return upsertEntry(m.entry);
     case "stats": { const was = !!(S.quota && S.quota.blocked); S.stats=m.stats||{}; S.quota=m.quota; S.usage=m.usage||{}; renderFooter(); if(was !== !!(S.quota && S.quota.blocked)) renderRunning(); renderSumBtn(); return; }
     case "net": S.net=m.net; renderFooter(); renderRunning(); if(S.cfg){ renderGroq(); renderOverview(); } return;
-    case "toast": return toast(m.level, m.text);
+    case "toast":
+      if(/^The meeting (file )?could (not|NOT) be saved/.test(m.text)) $("#sbUnsaved").hidden = OVERLAY;
+      else if(/^The meeting is saved again/.test(m.text)) $("#sbUnsaved").hidden = true;
+      return /^The meeting (file )?could (not|NOT) be saved/.test(m.text) ? toast(m.level, m.text, {text: "Save a copy elsewhere", run: saveCopy}, 60000) : toast(m.level, m.text);
     case "devices_in_use": S.inUse = m; return;
     case "session": return newSession(m);
     case "speech_mode": S.speechMode = m; renderFooter(); renderSttMode(); return;
@@ -1921,7 +1983,7 @@ function onHello(m){
   applyConfig(); fillDrawer(true); renderRunning(); renderFooter(); renderAnswer(); renderHide();
   if(S.lastTab === "audio" && $("#drawer").classList.contains("open")) loadDevices();
   if(!S.audioOk) showBanner("error", "The audio library is missing. Install the program again (MeetingAssistant-Setup.exe from the release page).");
-  if(S.firstHello && !S.cfg.ready && !OVERLAY) openDrawer("connection");
+  if(S.firstHello && !S.cfg.ready && !OVERLAY) openWizard();
   S.firstHello = false;
 }
 
@@ -1967,27 +2029,36 @@ function featNeed(tasks){                                    // the services a p
 function renderFeatures(){
   const box = $("#featList"); if(!box || !S.cfg) return;
   $("#featSubsNote").hidden = !S.cfg.subtitles;
-  box.innerHTML = FEATS.map(([k, name, what, tasks]) => `<label class="feat"><span class="ft"><b>${esc(name)}</b><span>${esc(what)}</span>${userFeatOn(k) ? featNeed(tasks) : ""}</span>
+  box.innerHTML = FEATS.map(([k, name, what, tasks]) => `<label class="feat"><span class="ft"><b>${esc(name)}</b><span>${esc(what)}</span></span>
     <span class="toggle"><input type="checkbox" data-feat="${k}" ${userFeatOn(k) ? "checked" : ""}><span class="switch"></span></span></label>`).join("");
+  const need = [...new Set(FEATS.filter(([k]) => userFeatOn(k)).map(([,,, tasks]) => featNeed(tasks)).filter(h => h.includes("need bad")))];
+  if(need.length) box.insertAdjacentHTML("afterbegin", `<div class="warn-box"><span data-icon="alert"></span><span>Some parts that are on have no service yet. <button class="linkbtn" data-goto="connection">Set it up</button></span></div>`);
   paintIcons();
   box.querySelectorAll("[data-feat]").forEach(cb => cb.onchange = () => setFeatures({[cb.dataset.feat]: cb.checked}));
   box.querySelectorAll("[data-goto]").forEach(b => b.onclick = ev => { ev.preventDefault(); selectTab(b.dataset.goto); });
   const cur = FEATS.map(([k]) => userFeatOn(k));
   $$("[data-preset]").forEach(b => { const p = PRESETS[b.dataset.preset];
     b.classList.toggle("on", FEATS.every(([k], i) => cur[i] === (p === null ? true : !!p[k]))); });
+  const on = document.querySelector("[data-preset].on"), ph = $("#presetHelp");
+  ph.innerHTML = esc(on ? PRESET_HELP[on.dataset.preset] : "Your own choice of parts.") + ` <button class="linkbtn" id="partByPart">Choose part by part</button>`;
+  $("#partByPart").onclick = () => selectTab("features");
 }
+const PRESET_HELP = {text: "Only what is said, as text. Nothing is translated or answered.",
+  translate: "What is said, with the translation under it. No suggested answers.",
+  all: "Text, translation, suggested answers, the coach and the review afterwards."};
 function setFeatures(change){
   const f = Object.assign({}, S.cfg.features || {}, change);
   for(const k of Object.keys(f)) if(f[k] === true) delete f[k];            // on is the default: only "off" is kept
   S.cfg.features = f;
   applyFeatures(); renderFeatures(); queueSave({features: f});
 }
-$$("[data-preset]").forEach(b => b.onclick = () => {
-  const p = PRESETS[b.dataset.preset], change = {};
+$$("[data-preset]").forEach(b => b.onclick = () => usePreset(b.dataset.preset));
+function usePreset(name){
+  const p = PRESETS[name], change = {};
   FEATS.forEach(([k]) => { change[k] = p === null ? true : !!p[k]; });
   setFeatures(change);
-  toast("ok", b.textContent.trim() + ": done. You can change single parts below.");
-});
+
+}
 function applyFeatures(){
   for(const [k] of FEATS) document.body.classList.toggle("f-" + k + "-off", !featOn(k));
   fitSoon(true);
@@ -1997,7 +2068,128 @@ function applyFeatures(){
   const ct = document.querySelector(".coach-title"); if(ct) ct.textContent = coachShown ? "Coach" : featOn("say") ? "Say it" : "My notes";
   renderSayBtn(); renderNotes();
 }
-/* ---------- keys (6.37): every key comes from Setup › Keys; every text that names one is written from it ---------- */
+/* ---------- guided start (6.45): five short steps, one decision each. Everything it sets is also in Setup ---------- */
+const WIZ = {i: 0, svc: "", wait: null};
+const WIZ_T = ["What do you need?", "Languages", "Connect a service", "Check the sound", "Ready"];
+const wizOpen = () => !$("#wizModal").hidden;
+function openWizard(i=0){
+  if(!S.cfg || OVERLAY) return;
+  closeDrawer(); if(S.running) return toast("info", "Stop the meeting first.");
+  $("#wizModal").hidden = false; WIZ.i = i; renderWizard();
+}
+function closeWizard(){
+  $("#wizModal").hidden = true;
+  if(S.monitoring) api("monitor", {on: false});
+  wizParts(true); renderEmpty();
+}
+/* the sound choices and the level bars live in Setup › Sound: they are borrowed for the step, so there is only one of each */
+const WIZ_HOME = [];
+function wizParts(back){
+  if(back){ while(WIZ_HOME.length){ const [el, mark] = WIZ_HOME.pop(); mark.replaceWith(el); } return; }
+  const slot = $("#wizSound"); if(!slot || WIZ_HOME.length) return;
+  [$("#fMic").closest(".field"), $("#fSpk").closest(".field"), $("#monitorBtn").closest(".field")].forEach(el => {
+    const mark = document.createComment("wizard"); el.replaceWith(mark); WIZ_HOME.push([el, mark]); slot.appendChild(el); });
+}
+function wizLangs(cur){ return Object.keys(S.cfg.langs || {}).map(k => `<option value="${esc(k)}"${k === cur ? " selected" : ""}>${esc(langName(k))}</option>`).join(""); }
+function wizSave(o){ Object.assign(S.cfg, o); queueSave(o); }
+function renderWizard(){
+  const was = document.activeElement?.dataset?.w;                 // (a choice made with the keyboard keeps the focus)
+  wizParts(true);
+  const c = S.cfg, i = WIZ.i, b = $("#wizBody"), nx = $("#wizNext");
+  $("#wizTitle").textContent = WIZ_T[i];
+  $("#wizDots").innerHTML = WIZ_T.map((_, k) => `<i class="${k === i ? "on" : k < i ? "done" : ""}"></i>`).join("");
+  $("#wizBack").style.visibility = i ? "visible" : "hidden";
+  nx.textContent = i === 4 ? "Done" : "Next"; nx.disabled = false; nx.classList.add("primary");
+  if(i === 0){
+    const cur = FEATS.map(([k]) => userFeatOn(k)), is = p => FEATS.every(([k], n) => cur[n] === (PRESETS[p] === null ? true : !!PRESETS[p][k]));
+    b.innerHTML = `<p class="wiz-p">The program listens to a meeting on this computer. Choose how much it does; you can change it at any time.</p><div class="wiz-cards">` +
+      [["text", "text", "Text only", "I only want to read what is said."], ["translate", "globe", "Text and translation", "I also want it in my language."],
+       ["all", "sparkles", "Interview help", "I also want answers I can say when I am asked something."]].map(([k, ic, t, d]) =>
+        `<button class="wiz-c${is(k) ? " on" : ""}" data-w="${k}">${icon(ic)}<b>${t}</b><span>${d}</span></button>`).join("") + `</div>`;
+    b.querySelectorAll("[data-w]").forEach(x => x.onclick = () => { usePreset(x.dataset.w); renderWizard(); });
+  } else if(i === 1){
+    b.innerHTML = `<div class="field"><label for="wizLang">Which language is spoken in the meeting?</label><select class="input" id="wizLang">${wizLangs((c.languages || [])[0])}</select>
+        <div class="help">Choose the right one: with a wrong language the text is wrong too. Two languages in one meeting: add the second one later in Setup › Meeting.</div></div>
+      <div class="field"><label for="wizMy">Which language do you read best?</label><select class="input" id="wizMy">${wizLangs(c.my_language)}</select>
+        <div class="help">Translations, explanations and the summary are written in it.</div></div>`;
+    $("#wizLang").onchange = e => { wizSave({languages: [e.target.value, ...(c.languages || []).slice(1).filter(x => x !== e.target.value)]}); };
+    $("#wizMy").onchange = e => wizSave({my_language: e.target.value});
+  } else if(i === 2){
+    const ok = c.ready !== false, local = (c.stt_provider === "local");
+    WIZ.svc = WIZ.svc || (local ? "local" : "groq");
+    b.innerHTML = `<p class="wiz-p">A service turns the sound into text, translates and answers. ${ok ? "<b>One is set already.</b> Press Next, or change it here." : ""}</p>
+      <div class="wiz-tabs seg">${[["groq", "Free, online (Groq)"], ["other", "Another service"], ["local", "On this computer"]].map(([k, t]) => `<button data-w="${k}" class="${WIZ.svc === k ? "on" : ""}">${t}</button>`).join("")}</div>` +
+      (WIZ.svc === "groq" ? `<ol class="wiz-ol"><li>Open <a class="link" href="https://console.groq.com/keys" target="_blank" rel="noopener">console.groq.com/keys</a> and sign in (free, no bank card).</li><li>Press <b>Create API Key</b> and copy the key.</li><li>Paste it here:</li></ol>
+          <div class="input-row"><input class="input" id="wizKey" type="password" autocomplete="off" spellcheck="false" placeholder="${c.has_key ? "A key is saved — paste a new one to replace it" : "gsk_…"}"><button class="btn primary" id="wizKeyGo">Connect</button></div>
+          <div class="result" id="wizRes" hidden></div><div class="help">From Iran the site and the service need a VPN. The sound and the text of your meeting are sent to this service.</div>`
+       : WIZ.svc === "other" ? `<p class="wiz-p">OpenAI, Gemini, OpenRouter, Deepgram and others, also Iranian ones paid in Rial (AvalAI, GapGPT). Add it in Setup, paste its key and press Test; then come back here.</p><button class="btn primary" id="wizSvc">Open Services</button>`
+       : `<p class="wiz-p">The text is made on this computer: free, offline, and the sound does not leave it. You download a model once (from about 36 MB). Translation and answers need a second, larger model or an online service.</p><button class="btn primary" id="wizLoc">Choose a model</button>`);
+    b.querySelectorAll("[data-w]").forEach(x => x.onclick = () => { WIZ.svc = x.dataset.w; renderWizard(); });
+    nx.textContent = ok ? "Next" : "Skip for now"; nx.classList.toggle("primary", ok);
+    const go = $("#wizKeyGo"), inp = $("#wizKey");
+    if(go){ go.onclick = wizConnect; inp.onkeydown = e => { if(e.key === "Enter") wizConnect(); }; }
+    const later = id => { WIZ.back = true; $("#wizModal").hidden = true; openDrawer("connection"); setTimeout(() => { const el = $(id); if(el.tagName === "DETAILS") el.open = true; el.scrollIntoView({block: "center"}); }, 350); };
+    if($("#wizSvc")) $("#wizSvc").onclick = () => later("#addPreset");
+    if($("#wizLoc")) $("#wizLoc").onclick = () => later("#optLocal");
+  } else if(i === 3){
+    b.innerHTML = `<p class="wiz-p">Press the test, speak, and play a video: both bars must move. <b>Use headphones</b>, or your microphone also hears the other side.</p><div id="wizSound" class="wiz-sound"></div>`;
+    wizParts(); loadDevices();
+  } else {
+    const ok = c.ready !== false, down = ok && S.net && S.net.ok === false;     // (a service is set, but does not answer now)
+    b.innerHTML = ok ? (down ? `<div class="result bad"><span><b>${esc(S.net.name || "The service")} does not answer right now.</b> ${esc(S.net.error || "No connection.")} Check the internet, your VPN and the key: <button class="linkbtn" id="wizNet">back to the service</button></span></div>` : "") +
+        `<p class="wiz-p">${down ? "When it answers, try" : "Everything is set. Try"} it once before a real meeting: the program starts, ${wizVoice() ? "this computer says one question out loud" : "you play a short video"}, and you see its text${featOn("translate") ? ", the translation" : ""}${featOn("answers") ? " and an answer" : ""}.</p>
+        <div class="wiz-try"><button class="btn primary lg" id="wizTry">${icon("play")}Try it now</button><span class="help">Do it outside a call. Press Stop when you have seen it.</span></div>
+        <p class="wiz-p">For better answers, write a few facts about yourself in <button class="linkbtn" id="wizMe">Setup › Me &amp; answers</button>.</p>
+        <p class="help">In a real meeting: press <b>Start</b> ${kbd("start")} when it begins. ${featOn("answers") ? `Answers come by themselves; ${kbd("answer") ? kbd("answer") + " answers" : "Answer now answers"} the last thing they said.` : ""} Some companies do not allow such help in an interview: check the rules first.</p>`
+      : `<p class="wiz-p">A service is still missing for: <b>${esc(Object.values(c.tasks || {}).filter(t => t.used !== false && !t.ok).map(t => t.label).join(", ") || "speech to text")}</b>. Without it a meeting cannot start. A free Groq key does all of it.</p><button class="btn primary" id="wizMiss">Connect a service</button>`;
+    if($("#wizTry")) $("#wizTry").onclick = wizTry;
+    if($("#wizMe")) $("#wizMe").onclick = () => { closeWizard(); openDrawer("answers"); };
+    if($("#wizNet")) $("#wizNet").onclick = () => { WIZ.i = 2; renderWizard(); };
+    if($("#wizMiss")) $("#wizMiss").onclick = () => { WIZ.i = 2; WIZ.svc = "groq"; renderWizard(); };
+    if(ok) nx.classList.remove("primary");
+  }
+  paintIcons();
+  if(was) b.querySelector(`[data-w="${was}"]`)?.focus({preventScroll: true});
+}
+async function wizConnect(){
+  const v = $("#wizKey").value.trim(), res = $("#wizRes"), b = $("#wizKeyGo");
+  const say = (cls, h) => { const r = $("#wizRes"); if(r){ r.hidden = false; r.className = "result " + cls; r.innerHTML = h; } };
+  if(!v && !S.cfg.has_key) return say("bad", "Paste the key first.");
+  if(v && (v.length < 20 || (/^gsk_/.test(v) && v.length < 50))) return say("bad", "This is not a whole key. A Groq key starts with gsk_ and is about 56 characters: copy all of it.");
+  b.disabled = true; say("", `<span class="spinner"></span>Connecting…`);
+  if(v){ const r = await alsoSave(api("save_config", {api_key: v})); if(!r.ok && !r.applied){ b.disabled = false; return say("bad", esc(r.error || "The key could not be saved.")); } S.cfg = r.config; applyConfig(); }
+  const t = await api("test_connection", {});
+  if(!wizOpen() || WIZ.i !== 2) return;
+  if(t.ok){ renderWizard(); say("ok", `${icon("check")}<span><b>Connected.</b> Press Next.</span>`); }
+  else { b.disabled = false; say("bad", `${icon("alert")}<span>${esc(t.error || "No answer.")}</span>`); }
+}
+const WIZ_SAY = {en: "Hello, and welcome. Could you please tell me a little about yourself and your last job?", fa: "سلام، خوش آمدید. لطفاً کمی درباره‌ی خودتان و آخرین کارتان بگویید؟",
+  de: "Hallo und willkommen. Können Sie mir bitte etwas über sich und Ihre letzte Arbeit erzählen?", fr: "Bonjour et bienvenue. Pouvez-vous me parler un peu de vous et de votre dernier emploi ?",
+  es: "Hola y bienvenido. ¿Puede hablarme un poco de usted y de su último trabajo?", tr: "Merhaba, hoş geldiniz. Bana biraz kendinizden ve son işinizden bahseder misiniz?", ar: "مرحباً بك. هل يمكنك أن تحدثني قليلاً عن نفسك وعن عملك الأخير؟"};
+function wizVoice(){                      // the computer's own voice for the language of the meeting (none: the user plays something)
+  const l = (S.cfg.languages || ["en"])[0], text = WIZ_SAY[l], ss = window.speechSynthesis;
+  const v = text && ss ? ss.getVoices().find(x => x.lang.toLowerCase().startsWith(l) && x.localService !== false) : null;
+  return v ? {v, text} : null;
+}
+if(window.speechSynthesis) speechSynthesis.getVoices();       // (the list is loaded in the background)
+async function wizTry(){
+  const voice = wizVoice();
+  closeWizard();
+  if(S.running) return toast("info", "A meeting is running already. Press Stop first, then try it.");     // (never stops it)
+  if(curMode() !== "meeting") setMode("meeting");
+  await toggleRun(false);
+  if(!S.running && !(await waitFor(() => S.running, 6000))) return;      // (the reason was said by Start)
+  if(!voice) return toast("info", `Now play a short video in ${langName((S.cfg.languages || ["en"])[0])}. Its words appear here. Press Stop when you have seen it.`, null, 15000);
+  toast("info", "The computer asks one question now. Press Stop when you have seen the text." + (S.cfg.speaker_device ? " Nothing appears? The question sounds where Windows plays its sound; in Setup › Sound choose that same device." : ""), null, 15000);
+  setTimeout(() => { if(!S.running) return; const u = new SpeechSynthesisUtterance(voice.text); u.voice = voice.v; u.lang = voice.v.lang; u.rate = .95; speechSynthesis.speak(u); }, 1500);
+}
+const waitFor = (f, ms) => new Promise(done => { const t0 = Date.now(), h = setInterval(() => { if(f() || Date.now() - t0 > ms){ clearInterval(h); done(!!f()); } }, 100); });
+$("#wizNext").onclick = () => { if(S.monitoring) api("monitor", {on: false}); if(WIZ.i === 4) return closeWizard(); WIZ.i++; renderWizard(); };
+$("#wizBack").onclick = () => { if(S.monitoring) api("monitor", {on: false}); WIZ.i--; renderWizard(); };
+$("#wizClose").onclick = closeWizard;
+$("#wizAgain").onclick = () => openWizard(0);
+
+/* ---------- keys (6.37): every key comes from Setup › More › Keys; every text that names one is written from it ---------- */
 const KEY_SHOW = {Left: "←", Right: "→", Up: "↑", Down: "↓", PageUp: "PgUp", PageDown: "PgDn"};
 function keyCombo(id){                                // the key of an action as set ("" = none, or keys from any program off)
   const c = S.cfg, a = (c && c.key_actions || []).find(x => x.id === id);
@@ -2042,7 +2234,7 @@ function renderKeyHelp(){                           // Help (?) lists the keys t
     + (glob ? `<div class="hsub">From any program</div>${glob}` : "")
     + `<div class="hrow"><kbd>Ctrl+,</kbd><span>Setup</span></div><div class="hrow"><kbd>Ctrl++</kbd> <kbd>Ctrl+−</kbd><span>Text size</span></div>`
     + `<div class="hrow"><kbd>Esc</kbd><span>Close a window or the focus page</span></div>`
-    + `<div class="hrow"><span class="hic" data-icon="sliders"></span><span>Change any key in Setup › Keys</span></div>`;
+    + `<div class="hrow"><span class="hic" data-icon="sliders"></span><span>Change any key in Setup › More › Keys</span></div>`;
   paintIcons(box);
 }
 function renderKeysPane(){
@@ -2076,7 +2268,7 @@ function endKeyCap(){
   if(!S.keyCap) return;
   S.keyCap = null; clearInterval(S.keyCapTimer); api("keys_pause", {on: false}); renderKeysPane();
 }
-document.addEventListener("keydown", async ev => {    // (first: a key being chosen in Setup › Keys takes every key)
+document.addEventListener("keydown", async ev => {    // (first: a key being chosen in Setup › More › Keys takes every key)
   if(!S.keyCap) return;
   ev.preventDefault(); ev.stopImmediatePropagation();
   if(S.keySaving || ev.repeat) return;              // (the key just pressed is being saved)
@@ -2748,7 +2940,7 @@ function renderModeBar(){
   $("#mbLearnLabel").textContent = v.learned ? "Learn my voice again" : "Learn my voice";
   const hold = $("#mbHold"); hold.hidden = m !== "inperson" || !S.running; hold.classList.toggle("on", !!v.holding);
   const ob = $("#mbOverlay"); ob.hidden = !featOn("overlay");
-  $("#mbOverlayLabel").textContent = S.overlay ? "Overlay is on" : (m === "video" ? "Show over the video" : "Show on top (overlay)");
+  $("#mbOverlayLabel").textContent = S.overlay ? "Overlay is on" : (m === "video" ? "Overlay over the video" : "Overlay");
 }
 function renderVoiceField(){
   const st = $("#voiceState"); if(!st) return;
@@ -2788,9 +2980,9 @@ function vmQuality(q, test){
   rows.push([sp >= need ? "good" : sp >= 4 ? "ok" : "bad", "Speech heard", `${sp} s`]);
   if(sp < need) tips.push("Keep talking until the time is up — read the sentence, then go on in your own words.");
   const loud = q.loud || 0, clip = q.clipped || 0;
-  if(clip > 1){ rows.push(["bad", "Loudness", "too loud (distorted)"]); tips.push("Too loud: sit a little further from the microphone, or lower Microphone volume in Setup › Audio."); }
+  if(clip > 1){ rows.push(["bad", "Loudness", "too loud (distorted)"]); tips.push("Too loud: sit a little further from the microphone, or lower Microphone volume in Setup › Sound."); }
   else if(clip > 0.1){ rows.push(["ok", "Loudness", "a little too loud"]); tips.push("A little too loud: move slightly away from the microphone."); }
-  else if(loud < 0.01){ rows.push(["bad", "Loudness", "very quiet"]); tips.push("Very quiet: speak louder or closer, or raise Microphone volume in Setup › Audio."); }
+  else if(loud < 0.01){ rows.push(["bad", "Loudness", "very quiet"]); tips.push("Very quiet: speak louder or closer, or raise Microphone volume in Setup › Sound."); }
   else if(loud < 0.03){ rows.push(["ok", "Loudness", "quiet"]); tips.push("A bit quiet: speak a little louder or closer to the microphone."); }
   else rows.push(["good", "Loudness", "good"]);
   const snr = q.snr || 0;
@@ -3145,8 +3337,8 @@ function splitSay(t){                                               // "advice .
 }
 async function askCoach(text){
   if(!S.running){ toast("info", "Start the meeting first."); return; }
-  if(S.cfg && !featOn("coach")){ toast("info", "The coach is off (Setup › Features › Coach)."); return; }
-  if(!featOn("coach")){ toast("info", "Coach is turned off. Turn it on in Setup › Features."); return; }
+  if(S.cfg && !featOn("coach")){ toast("info", "The coach is off (Setup › More › Features › Coach)."); return; }
+  if(!featOn("coach")){ toast("info", "Coach is turned off. Turn it on in Setup › More › Features."); return; }
   if(S.coHelp && S.coHelp.busy){ toast("info", "The coach is still answering."); return; }
   const tok = S.coTok = (S.coTok || 0) + 1;
   S.coHelp = {busy: true}; setCoFold(false); renderCoach();
@@ -3291,7 +3483,7 @@ function renderEmpty(){
     box.innerHTML = S.running
       ? `<div class="empty-card listening"><div class="wave"><i></i><i></i><i></i><i></i><i></i></div><h3>Listening to the computer's sound…</h3><p>Play the film, video or audio. Each sentence appears here in ${esc(myLang().name)} as soon as it is spoken.</p></div>`
       : `<div class="empty-card"><div class="empty-icon">${icon("text")}</div><h3>Subtitle mode</h3>
-         <p>1. Press <b>Start subtitles</b>.<br>2. Play the film, video or audio on this computer.<br>3. The ${esc(myLang().name)} translation appears here — or over the video with <b>Show over the video</b>.</p>
+         <p>1. Press <b>Start subtitles</b>.<br>2. Play the film, video or audio on this computer.<br>3. The ${esc(myLang().name)} translation appears here — or over the video with <b>Overlay over the video</b>.</p>
          <p class="help">Your microphone is not used. To go back to meetings, press <b>Meeting</b> at the top.</p>
          <div class="empty-actions"><button class="btn primary lg" id="bigStart">${icon("play")}Start subtitles${kbd("start")}</button></div></div>`;
     const bs = $("#bigStart"); if(bs) bs.onclick = () => toggleRun(false);
@@ -3308,7 +3500,7 @@ function renderEmpty(){
          <div class="empty-actions"><button class="btn primary lg" id="bigArea">${icon("crop")}Draw an area${kbd("area")}</button><button class="btn soft lg" id="bigScreen">${icon("monitor")}Whole screen</button></div></div>`
       : `<div class="empty-card"><div class="empty-icon">${icon("monitor")}</div><h3>Screen mode</h3>
          <p>Nothing is listened to — no microphone, no computer sound. You take a picture of a question on your screen and get its answer, one after another.</p>
-         <p>1. Write what the questions are about in <b>Setup › Meeting</b> (and how the answers should be in <b>Setup › Answers</b>).<br>2. Press <b>Start reading</b>.<br>3. Draw a box around each question.</p>
+         <p>1. Write what the questions are about in <b>Setup › Meeting</b> (and how the answers should be in <b>Setup › Me & answers</b>).<br>2. Press <b>Start reading</b>.<br>3. Draw a box around each question.</p>
          <p class="help">${ok ? "Topic now: " + (c.context ? "“" + esc(c.context.trim().split("\n")[0].slice(0, 120)) + "”" : "not written yet") + "." : "A service that can read pictures is needed first (Setup › Services)."} To go back to meetings, choose <b>Meeting</b> at the top.</p>
          <div class="empty-actions"><button class="btn ghost lg" id="bigTopic">${icon("edit")}${c.context ? "Change the topic" : "Write the topic"}</button><button class="btn primary lg" id="bigStart">${icon("play")}Start reading${kbd("start")}</button></div></div>`;
     const bs = $("#bigStart"); if(bs) bs.onclick = () => toggleRun(false);
@@ -3340,8 +3532,8 @@ function renderEmpty(){
   const ai = c.about_info || {}, aboutFile = c.about_source === "file" && ai.file && !ai.error ? ai.file : "", aboutOk = !!(aboutFile || c.about_me);
   box.innerHTML = `<div class="empty-card">
     <div class="empty-icon">${icon("wave")}</div>
-    <h3>Ready when your meeting starts</h3>
-    <p>Press <b>Start</b>. What the other side says appears here${featOn("translate") ? ` with a ${esc(myLang().name)} translation` : ""}.${featOn("answers") ? " When you are asked a question, a suggested answer appears on the right." : ""}</p>
+    <h3>${keyOk ? "Ready when your meeting starts" : "Set the program up first"}</h3>
+    <p>${keyOk ? "Press <b>Start</b>." : "Five short steps, about three minutes."} What the other side says appears here${featOn("translate") ? ` with a ${esc(myLang().name)} translation` : ""}.${featOn("answers") ? " When you are asked a question, a suggested answer appears on the right." : ""}</p>
     <ul class="checklist">
       <li><span class="ck-icon ${keyOk && !netBad?"done":"todo"}">${icon(keyOk && !netBad?"check":keyOk?"alert":"key")}</span><span class="ck-body"><div class="ck-title">Services</div><div class="ck-sub">${!keyOk ? "Needed to start — Groq is free, or use any other service" : netBad ? "Not reachable right now — check the internet / VPN" : esc(svcLine(c))}</div></span><button class="btn sm ${keyOk?"ghost":"primary"}" data-go="connection">${keyOk?"Change":"Set up"}</button></li>
       <li><span class="ck-icon done">${icon("globe")}</span><span class="ck-body"><div class="ck-title">Meeting language</div><div class="ck-sub">${esc((c.languages || []).map(langName).join(" or ") || "—")} → ${esc(myLang().name)}</div></span><button class="btn sm ghost" data-go="meeting" data-to="#langChips">Change</button></li>
@@ -3349,7 +3541,7 @@ function renderEmpty(){
       <li><span class="ck-icon ${aboutOk?"done":"todo"}">${icon(aboutOk?"check":"text")}</span><span class="ck-body"><div class="ck-title">About you</div><div class="ck-sub">${aboutOk ? esc(aboutFile ? "File: " + aboutFile : c.about_me) : "Recommended — otherwise answers contain [placeholders]"}</div></span><button class="btn sm ${aboutOk?"ghost":"soft"}" data-go="answers">${aboutOk?"Edit":"Add"}</button></li>
       <li class="tip"><span class="ck-icon">${icon("headphones")}</span><span class="ck-body"><div class="ck-title">Tip: use headphones</div><div class="ck-sub">Then your microphone does not hear the other side</div></span><button class="btn sm ghost" data-go="audio">Test audio</button></li>
     </ul>
-    <div class="empty-actions"><button class="btn primary lg" id="bigStart">${icon("play")}Start meeting${kbd("start")}</button>${S.resume ? `<button class="btn ghost lg" id="bigResume">${icon("refresh")}Continue last meeting (${S.resume.lines} lines)</button>` : ""}</div>
+    <div class="empty-actions">${keyOk ? `<button class="btn primary lg" id="bigStart">${icon("play")}Start meeting${kbd("start")}</button>` : `<button class="btn primary lg" id="bigWiz">${icon("play")}Guided start</button>`}${S.resume ? `<button class="btn ghost lg" id="bigResume">${icon("refresh")}Continue last meeting (${S.resume.lines} lines)</button>` : ""}</div>
     ${S.resume ? `<p class="help" style="margin-top:12px"><button class="linkbtn" id="bigOpenLast">Open the last meeting</button> to read it, get its summary, review or export it — nothing is listened to.</p>` : ""}
   </div>`;
   box.querySelectorAll("[data-go]").forEach(b => b.onclick = () => {
@@ -3358,7 +3550,7 @@ function renderEmpty(){
     if(b.dataset.to) setTimeout(() => { const el = $(b.dataset.to); if(el) el.scrollIntoView({block: "center"}); }, 300);
   });
   const bo = $("#bigOpenLast"); if(bo) bo.onclick = async () => { const r = await api("open_last", {}); if(!r.ok) toast("warn", r.error || "Could not open it."); };
-  $("#bigStart").onclick = () => toggleRun(false);
+  const bs0 = $("#bigStart"), bz = $("#bigWiz"); if(bs0) bs0.onclick = () => toggleRun(false); if(bz) bz.onclick = () => openWizard();
   const br = $("#bigResume"); if(br) br.onclick = () => toggleRun(true);
 }
 
@@ -3477,6 +3669,8 @@ function renderAnswer(){
     ${showFa ? `<div class="a-fa"><div class="a-fa-label">Meaning in ${esc(myLang().name)}</div><p ${trAttr()} class="${streaming?"caret":""}"></p></div>` : ""}`;
   body.querySelector(".q-orig").textContent = e.question || e.text;
   body.querySelectorAll(".q-orig, .q-fa").forEach(x => x.onclick = ev => { ev.currentTarget.closest(".q-block").classList.toggle("open"); fitQ(); });
+  body.querySelectorAll(".q-fa").forEach(x => { x.tabIndex = 0; x.setAttribute("role", "button"); x.title = "Show the original question";
+    x.onkeydown = ev => { if(ev.key === "Enter" || ev.key === " "){ ev.preventDefault(); ev.stopPropagation(); x.click(); } }; });
   if(e.translation) body.querySelector(".q-fa").textContent = e.translation;
   fitQ();
   body.querySelector(".q-find").onclick = () => findOnLeft(e.id);
@@ -3512,7 +3706,7 @@ window.addEventListener("resize", updMore);
 /* The overlay while no answer is shown: never an empty box. Before the meeting it says it is on and what to do; during
    the meeting it shows the sentence being said now (or the last one from the other side) with its translation. */
 function ovKeys(){                                 // the keys of the see-through window, only for the parts that are on
-  if(S.cfg && S.cfg.hotkeys === "off") return "Keys from any program are off (Setup › Keys) · Ctrl+Alt+Shift+M move";
+  if(S.cfg && S.cfg.hotkeys === "off") return "Keys from any program are off (Setup › More › Keys) · Ctrl+Alt+Shift+M move";
   const k = (id, what) => keyText(id) ? keyText(id) + " " + what : "";
   return [featOn("answers") && curMode() !== "screen" && k("g_answer", "answer now"), featOn("screen") && k("g_screen", "read the screen"),
     featOn("screen") && k("g_area", "read an area"), featOn("coach") && k("g_coach", "coach"),
@@ -3569,7 +3763,7 @@ function renderFail(){
   box.onclick = () => last.source === "screen" ? readScreen(S.scrLast && S.scrLast.newArea, S.scrLast && S.scrLast.what) : answerNow(last.id);
 }
 async function answerNow(entryId){
-  if(!featOn("answers")) return toast("info", FEATS.find(f => f[0] === "answers")[1] + " is turned off. Turn it on in Setup › Features.");
+  if(!featOn("answers")) return toast("info", FEATS.find(f => f[0] === "answers")[1] + " is turned off. Turn it on in Setup › More › Features.");
   const now = Date.now(), k = String(entryId);
   if(S.lastAsk && S.lastAsk.k === k && now - S.lastAsk.t < 1500) return;      // double click
   S.lastAsk = {k, t: now};
@@ -3736,7 +3930,7 @@ async function makeSummary(){
   if(!r.ok){ S.sumState = "error"; $("#sumNote").innerHTML = `${icon("alert")}${esc(r.error || "Could not start.")}`; $("#sumAgain").disabled = false; }
 }
 $("#summaryBtn").onclick = () => {
-  if(!featOn("after")) return toast("info", "After the meeting is turned off. Turn it on in Setup › Features.");
+  if(!featOn("after")) return toast("info", "After the meeting is turned off. Turn it on in Setup › More › Features.");
   if(["working", "streaming"].includes(S.sumState)) return showSummary();
   const newer = S.entries.size - (S.sumLines ?? S.entries.size);       // (6.44) lines said after this summary was written
   if(S.summary && !S.running && newer < 5){ $("#sumBody").innerHTML = mdLite(S.summary); $("#sumNote").innerHTML = ""; $("#sumAgain").disabled = false; return showSummary(); }
@@ -3977,6 +4171,7 @@ function hideBanner(){ const b = $("#banner"); b.hidden = true; b.dataset.kind =
 
 /* ---------- setup drawer ---------- */
 function openDrawer(tab){
+  if(wizOpen()){ closeWizard(); WIZ.back = true; }                // (never behind it; the guided start comes back afterwards)
   selectTab(tab || S.lastTab || (S.cfg && !S.cfg.ready ? "connection" : "meeting"));
   $("#drawer").classList.add("open"); $("#scrim").classList.add("open"); document.body.classList.add("drawer-open"); $("#drawer").setAttribute("aria-hidden","false"); $("#drawer").inert = false;
   fillDrawer(true);
@@ -3984,21 +4179,37 @@ function openDrawer(tab){
 function closeDrawer(){
   const d = $("#drawer"), wasOpen = d.classList.contains("open");
   d.classList.remove("open"); $("#scrim").classList.remove("open"); document.body.classList.remove("drawer-open"); d.setAttribute("aria-hidden","true"); d.inert = true;
+  if(wasOpen && WIZ.back){ WIZ.back = false; if(!S.running){ $("#wizModal").hidden = false; renderWizard(); return; } }
   // during a meeting no focus ring stays on the Setup button (it would draw the eye for the whole meeting)
   if(wasOpen){ if(S.running) document.activeElement?.blur?.(); else $("#setupBtn").focus({preventScroll: true, focusVisible: false}); }
 }
+/* (6.45) five tabs. What used to be a tab of its own is a box in "More": openDrawer("keys") still goes there */
+const SUBS = {features: 1, display: 1, overlay: 1, keys: 1, log: 1};
+const subOpen = k => S.lastTab === "more" && !!document.querySelector(`[data-sub="${k}"]`)?.open;
+function openSub(k){
+  $$("details[data-sub]").forEach(d => { d.open = d.dataset.sub === k; });
+  const d = document.querySelector(`[data-sub="${k}"]`);
+  requestAnimationFrame(() => d.scrollIntoView({block: "start"}));
+}
+function subShown(k){
+  if(k === "features") renderFeatures();
+  if(k === "log"){ $("#logDot").hidden = true; const b = $("#logBox"); setTimeout(() => b.scrollTop = b.scrollHeight, 0); }
+}
+$$("details[data-sub]").forEach(d => d.addEventListener("toggle", () => { if(d.open) subShown(d.dataset.sub); }));
 function selectTab(name){
+  const sub = SUBS[name] ? name : ""; if(sub) name = "more";
   if(name !== S.lastTab) document.querySelector(".drawer-body").scrollTop = 0;      // (6.44: a new tab begins at its top)
   S.lastTab = name;
   $$(".tab").forEach(t => { t.classList.toggle("active", t.dataset.tab === name); t.setAttribute("aria-pressed", t.dataset.tab === name ? "true" : "false"); });
   $$(".pane").forEach(p => p.classList.toggle("active", p.dataset.pane === name));
   if(name === "audio") loadDevices();
-  if(name === "features") renderFeatures();
-  if(name === "log"){ $("#logDot").hidden = true; const b = $("#logBox"); setTimeout(() => b.scrollTop = b.scrollHeight, 0); }
+  if(name === "meeting") renderFeatures();
+  if(sub){ openSub(sub); subShown(sub); }
+  else if(name === "more") $$("details[data-sub]").forEach(d => { if(d.open) subShown(d.dataset.sub); });
 }
 $$(".tab").forEach(t => t.onclick = () => selectTab(t.dataset.tab));
 $("#setupBtn").onclick = () => openDrawer();
-$("#testBadge").onclick = () => openDrawer("answers");
+$("#testBadge").onclick = () => { openDrawer("answers"); const t = $('[data-key="answer_me"]'), d = t.closest("details"); if(d) d.open = true; setTimeout(() => t.closest("label").scrollIntoView({block: "center"}), 350); };
 $("#closeDrawer").onclick = closeDrawer; $("#doneBtn").onclick = closeDrawer; $("#scrim").onclick = closeDrawer;
 
 function langOptions(sel, first){
@@ -4077,7 +4288,7 @@ async function sendSave(){
     const body = pendingSave; pendingSave = {}; inflightSave = Object.assign({}, inflightSave, body);
     const r = await api("save_config", body);
     for(const k of Object.keys(body)) if(inflightSave[k] === body[k]) delete inflightSave[k];
-    if(r.ok){ saveFails = 0; S.cfg = Object.assign(r.config, pendingSave); applyConfig(); renderGroq(); renderOverview(); if(S.lastTab === "features") renderFeatures(); $("#savedState").className = "saved show"; $("#savedState").innerHTML = icon("check")+"Saved"; }
+    if(r.ok){ saveFails = 0; S.cfg = Object.assign(r.config, pendingSave); applyConfig(); renderGroq(); renderOverview(); if(S.lastTab === "meeting" || subOpen("features")) renderFeatures(); $("#savedState").className = "saved show"; $("#savedState").innerHTML = icon("check")+"Saved"; }
     else if(r.applied){           // (6.44) in use, only the file could not be written (a full disk): this never stops a meeting
       S.cfg = Object.assign(r.config, pendingSave); applyConfig(); renderOverview(); saveFails = 0;
       $("#savedState").className = "saved show"; $("#savedState").textContent = "In use, but not on the disk";
@@ -4312,7 +4523,7 @@ function renderCaps(card, p){
   if(b) b.onclick = async () => {
     const r = await api("use_provider", {id: p.id});
     if(r.ok){ S.cfg = r.config; renderServices(); toast("ok", `${p.name} is now used for ${all ? "everything" : stt.ok ? "speech to text" : "translation and answers"}.`); }
-    else toast("error", r.error || "Could not change it. Look at Setup › Log for the reason.");
+    else toast("error", r.error || "Could not change it. Look at Setup › More › Log for the reason.");
   };
 }
 
@@ -4335,7 +4546,7 @@ function renderServices(){
   if(!S.cfg) return;
   renderProviders(); renderAssign(); renderSttMode(); renderGroq(); renderOverview(); renderLlm();
 }
-const svcKey = () => { const c = S.cfg || {}; return ["stt", "tr", "ans"].map(t => c[t + "_provider"] + "/" + c[t + "_model"]).join() + c.local_model + c.llm_model; };
+const svcKey = () => { const c = S.cfg || {}; return ["stt", "tr", "ans"].map(t => c[t + "_provider"] + "/" + c[t + "_model"]).join() + c.local_model + c.llm_model + Object.entries(c.tasks || {}).filter(([, t]) => t.used !== false).map(([k]) => k); };
 function renderOverview(){
   const c = S.cfg, T = c.tasks || {}, box = $("#svcOverview");
   const unused = ["stt", "tr", "ans"].map(t => T[t]).filter(r => r && r.used === false);   // only parts that are off need it
@@ -4357,13 +4568,16 @@ function renderOverview(){
     const note = r.fallback ? `<span class="schip warn" title="${esc(r.why)}">Groq fills in</span>` : r.backup ? `<span class="schip" title="If it fails, Groq continues">+ Groq backup</span>` : "";
     h += `<div class="ov-row ${r.ok ? "ok" : "bad"}">${icon(r.ok ? "check" : "alert")}<span class="t">${esc(r.label)}</span><span class="s">${who}</span>${note}</div>`;
   });
-  unused.forEach(r => { h += `<div class="ov-row off">${icon("minus")}<span class="t">${esc(r.label)}</span><span class="s"><small>not used — turned off in Features</small></span></div>`; });
+  unused.forEach(r => { h += `<div class="ov-row off">${icon("minus")}<span class="t">${esc(r.label)}</span><span class="s"><small>not used — turned off</small></span></div>`; });
   box.innerHTML = h;
+  const several = (c.providers || []).length > 0, who = $("#optWho");
+  if(who.dataset.auto !== String(several)){ who.dataset.auto = String(several); if(several) who.open = true; }
+  $("#whoSummary").textContent = several ? "" : "one service does everything"; $("#whoSummary").className = "opt-state off";
   $$(".astat").forEach(el => { const r = T[el.dataset.stat] || {}; el.className = "astat " + (r.ok ? "ok" : "bad"); el.innerHTML = icon(r.ok ? "check" : "alert"); el.title = r.ok ? "" : r.why || ""; });
   const bk = $("#backupRow"), inp = bk.querySelector("input");
   inp.disabled = !c.has_key; bk.style.opacity = c.has_key ? "" : ".55";
   $("#backupHelp").textContent = c.has_key ? "If a chosen service fails or runs out of credit, Groq continues so the meeting never stops."
-                                          : "Needs a Groq key (step 1). Without it, a failing service stops that task.";
+                                          : "Needs a Groq key. Without it, a failing service stops that task.";
 }
 function renderGroq(){
   const c = S.cfg, n = S.net || {}, card = $("#groqCard");
@@ -4374,7 +4588,7 @@ function renderGroq(){
   else if(n.ok === false && (n.name || "Groq") === "Groq") { cls = "bad"; txt = "Not reachable"; }
   else { cls = "part"; txt = "Key saved"; }
   chip.className = "schip " + cls; chip.textContent = txt;
-  $("#groqSub").innerHTML = !c.has_key ? (uf.length ? "Paste a free API key — or choose other services in step 2." : "Optional — your other services do all the work.")
+  $("#groqSub").innerHTML = !c.has_key ? (uf.length ? "Paste a free API key — or choose other services below." : "Optional — your other services do all the work.")
     : uf.length ? `Used for: <b>${esc(uf.join(", "))}</b>` + (c.use_backup ? " · backup for the rest" : "") : c.use_backup ? "Backup: takes over if another service fails." : "Not used right now.";
   if(!card.dataset.init){ card.dataset.init = 1; card.classList.toggle("open", !c.has_key && !(c.providers || []).length); }
 }
@@ -4653,7 +4867,7 @@ function renderLocal(){
        !confirm("Now all sound stays on this computer.\n\nAfter this change the sound of the meeting is sent to Groq, an online service, for the " + (btn.dataset.val === "preview" ? "final text" : "text") + ". Continue?")) return;
     const r = await alsoSave(api("local_use", {role: btn.dataset.val}));
     if(r.ok){ S.cfg = r.config; applyLocalState(r); renderAssign(); renderSttMode(); renderRates(); }
-    else toast("error", r.error || "Could not change it. Look at Setup › Log for the reason.");
+    else toast("error", r.error || "Could not change it. Look at Setup › More › Log for the reason.");
   });
 }
 function renderGpu(){                                     // one button: NVIDIA support for the local model
@@ -4807,18 +5021,27 @@ for(const t of ["stt", "tr", "ans"]){
   };
   $(`[data-model="${t}"]`).oninput = e => { S.cfg[t + "_model"] = e.target.value.trim(); queueSave({[t + "_model"]: e.target.value.trim()}); };
 }
+/* (6.45) part by part, only the parts that are on: each result is shown at once, and it can be stopped */
 $("#testAll").onclick = async () => {
-  const b = $("#testAll"), box = $("#testResults");
-  b.disabled = true; b.querySelector("span:last-child").textContent = "Testing…";
-  box.innerHTML = `<div class="trow"><span class="spinner"></span><span>Running each part once with the service you chose…</span></div>`;
+  const b = $("#testAll"), box = $("#testResults"), lab = t => b.querySelector("span:last-child").textContent = t;
+  if(S.testing){ S.testing = 0; lab("Stopping…"); b.disabled = true; return; }
+  const my = S.testing = Date.now(); lab("Stop the test"); box.innerHTML = "";
   await settingsReady();
-  const r = await api("test_services");
-  b.disabled = false; b.querySelector("span:last-child").textContent = "Test all parts";
-  if(!r.ok){ box.innerHTML = ""; return toast("error", r.error || "Test failed."); }
-  S.testedKey = r.results.length && r.results.every(x => x.ok) ? svcKey() : ""; renderOverview();     // (services on this computer have no connection to show)
-  box.innerHTML = r.results.map(x => `<div class="trow ${x.ok ? "ok" : "bad"}">${icon(x.ok ? "check" : "alert")}<div>
+  const T = S.cfg.tasks || {}, todo = ["stt", "tr", "ans"].filter(t => !T[t] || T[t].used !== false), done = [];
+  const row = x => `<div class="trow ${x.ok ? "ok" : "bad"}">${icon(x.ok ? "check" : "alert")}<div>
       <b>${esc(x.label)} — ${esc(x.service)}${x.model ? " · " + esc(x.model) : ""}</b>
-      <span class="sub">${esc(x.ok ? x.detail || "Works." : x.error || "Failed.")}</span></div></div>`).join("");
+      <span class="sub">${esc(x.ok ? x.detail || "Works." : x.error || "Failed.")}</span></div></div>`;
+  for(const t of todo){
+    if(S.testing !== my) break;
+    box.innerHTML = done.map(row).join("") + `<div class="trow"><span class="spinner"></span><span>${done.length + 1} of ${todo.length}: ${esc((T[t] || {}).label || t)}…</span></div>`;
+    const r = await api("test_services", {task: t});
+    if(!r.ok){ toast("error", r.error || "Test failed."); break; }
+    done.push(...r.results);
+  }
+  const all = done.length === todo.length;
+  box.innerHTML = done.map(row).join("") + (all ? "" : `<div class="help">Stopped: ${done.length} of ${todo.length} tested.</div>`);
+  S.testing = 0; b.disabled = false; lab("Test all parts");
+  S.testedKey = all && done.every(x => x.ok) ? svcKey() : ""; renderOverview();     // (services on this computer have no connection to show)
 };
 
 async function runSelfCheck(live){
@@ -4994,7 +5217,7 @@ function addLog(l, live){
   box.appendChild(row);
   while(box.childElementCount > 800) box.firstChild.remove();
   if(stick) box.scrollTop = box.scrollHeight;
-  if(live && l.level === "error" && S.lastTab !== "log") $("#logDot").hidden = false;
+  if(live && l.level === "error" && !subOpen("log")) $("#logDot").hidden = false;
 }
 $("#diagBtn").onclick = async () => {
   const b = $("#diagBtn"); b.disabled = true; b.querySelector("span:last-child").textContent = "Checking…";
@@ -5025,7 +5248,7 @@ function textBoxFocused(){
   return ["INPUT", "TEXTAREA", "SELECT"].includes(a?.tagName) || !!a?.isContentEditable;
 }
 function panelFree(){ return $("#drawer").getAttribute("aria-hidden") === "true" && $("#toolModal").hidden; }
-// What a key of this window does (Setup › Keys). false: it does nothing now, so the key keeps its normal meaning.
+// What a key of this window does (Setup › More › Keys). false: it does nothing now, so the key keeps its normal meaning.
 function runKey(act, ev){
   switch(act){
     case "start":
@@ -5077,7 +5300,7 @@ document.addEventListener("keydown", ev => {
      && !document.activeElement.closest(".modal, .drawer, .toolpop, .helppop, .toast")){
     ev.preventDefault(); document.activeElement.blur();   // (during a meeting Space never presses Pause or Stop)
   }
-  else if(ev.key === "Escape"){ if(!$("#hideModal").hidden) closeHideAsk(false); else if(!$("#toolPop").hidden) $("#toolPop").hidden = true; else if(!$("#toolModal").hidden) closeTool(); else if(!$("#helpPop").hidden) $("#helpPop").hidden = true; else if(!$("#brModal").hidden) closeBrowser(); else if(!$("#sumModal").hidden) $("#sumModal").hidden = true; else if(!$("#voiceModal").hidden) vmClose(); else if(!$("#findModal").hidden) $("#findModal").hidden = true; else if($("#drawer").getAttribute("aria-hidden") === "true" && document.body.classList.contains("focus")) setFocus(false); else closeDrawer(); hideSel(); }
+  else if(ev.key === "Escape"){ if(!$("#hideModal").hidden) closeHideAsk(false); else if(!$("#toolPop").hidden) $("#toolPop").hidden = true; else if(!$("#wizModal").hidden) closeWizard(); else if(!$("#toolModal").hidden) closeTool(); else if(!$("#helpPop").hidden) $("#helpPop").hidden = true; else if(!$("#brModal").hidden) closeBrowser(); else if(!$("#sumModal").hidden) $("#sumModal").hidden = true; else if(!$("#voiceModal").hidden) vmClose(); else if(!$("#findModal").hidden) $("#findModal").hidden = true; else if($("#drawer").getAttribute("aria-hidden") === "true" && document.body.classList.contains("focus")) setFocus(false); else closeDrawer(); hideSel(); }
   else if((ev.ctrlKey || ev.metaKey) && !ev.altKey && (ev.code === "Comma" || ev.key === ",")){ ev.preventDefault(); openDrawer(); }
   else if((ev.ctrlKey || ev.metaKey) && !ev.altKey && (["Equal", "Minus", "NumpadAdd", "NumpadSubtract"].includes(ev.code) || ev.key === "=" || ev.key === "+" || ev.key === "-")){
     ev.preventDefault();
@@ -5140,27 +5363,43 @@ const SCR_CHOICES = [["screen", "monitor", "Whole screen", "The screen of the wi
                      ["area", "crop", "Draw an area", "Drag a box around the question"],
                      ["same", "refresh", "Same area again", "The area you drew last time"]];
 const scrMode = () => (S.cfg && S.cfg.screen_area_mode) || "screen";
+async function saveCopy(){
+  const r = await api("save_copy");
+  if(r.none){ $("#sbUnsaved").hidden = true; return toast("ok", "The meeting file is saved now, no copy is needed."); }
+  toast(r.ok ? "ok" : "error", r.ok ? "A copy is saved: " + r.path : r.error || "Could not save it.", null, 20000);
+}
+$("#sbUnsaved").onclick = saveCopy;
+function screenGoesTo(){                  // who gets the picture ("" = nobody can read it: the program says why)
+  const c = S.cfg, id = c.screen_provider || c.ans_provider, p = (c.providers || []).find(x => x.id === id);
+  if(p && p.has_key && p.kind !== "live") return p.name;
+  return !c.screen_provider ? (c.has_key ? "Groq" : (((c.providers || []).find(x => x.has_key && x.kind !== "live")) || {}).name || "") : "";
+}
 function openScreen(){
-  if(!featOn("screen")) return toast("info", FEATS.find(f => f[0] === "screen")[1] + " is turned off. Turn it on in Setup › Features.");
+  if(!featOn("screen")) return toast("info", FEATS.find(f => f[0] === "screen")[1] + " is turned off. Turn it on in Setup › More › Features.");
   if(S.scrBusy){ showScreen({state: "working", note: "Reading the screen…", text: S.scrText || ""}); return; }
   S.scrView = "choose"; showScreen({state: "choose"});
 }
 async function readScreen(newArea, what){
-  if(!featOn("screen")) return toast("info", FEATS.find(f => f[0] === "screen")[1] + " is turned off. Turn it on in Setup › Features.");
+  if(!featOn("screen")) return toast("info", FEATS.find(f => f[0] === "screen")[1] + " is turned off. Turn it on in Setup › More › Features.");
   if(S.scrBusy){ if(!S.running && TM.kind !== "screen") showScreen({state: "working", note: "Reading the screen…", text: S.scrText || ""}); return; }
   S.scrBusy = true; S.scrText = ""; S.scrLast = {newArea: newArea === true, what: what || ""};
   const inMeeting = S.running && featOn("answers");     // (in a meeting the answer comes in the answer panel)
   if(!inMeeting) showScreen({state: "working", note: "Starting…"});
   else if(TM.kind === "screen") closeTool();
   const body = {}; if(newArea === true) body.new_area = true; if(what) body.what = what;
-  const r = await api("screen", body);
+  let r = await api("screen", body);
+  if(r.need_ok){                          // (6.45) said once for each service, before a picture ever leaves the computer
+    if(!confirm(`The picture of ${newArea === true ? "the area you draw" : "your screen, as chosen in Read my screen,"} is sent to ${r.service}, an online service, which reads it.\n\nOnly when you ask for it. This is asked once.`)){
+      S.scrBusy = false; if(!inMeeting) showScreen({state: "choose"}); return; }
+    r = await api("screen", {...body, told: r.need_ok});
+  }
   if(!r.ok){ S.scrBusy = false; if(inMeeting) toast("error", r.error || "Could not read the screen."); else showScreen({state: "error", note: r.error || "Could not read the screen."}); }
 }
 function scrChoiceHtml(){
   const c = S.cfg || {}, mode = scrMode(), saved = !!c.screen_area;
   const delay = String(c.screen_delay || "0");
   return `<div class="scr-choose">
-    <p class="help">What should be read? The window of this program steps aside while the picture is taken${S.running && featOn("answers") ? "; the question and its answer come into the meeting, in the answer panel" : ""}.</p>
+    <p class="help">What should be read? ${screenGoesTo() ? `The picture is sent to <b>${esc(screenGoesTo())}</b>. ` : ""}The window of this program steps aside while the picture is taken${S.running && featOn("answers") ? "; the question and its answer come into the meeting, in the answer panel" : ""}.</p>
     <div class="scr-grid">${SCR_CHOICES.filter(([v]) => v !== "same" || saved).map(([v, ic, t, sub]) =>
       `<button class="scr-opt" data-what="${v}">${icon(ic)}<b>${t}</b><small>${sub}</small></button>`).join("")}</div>
     <div class="scr-set">
@@ -5226,7 +5465,7 @@ function renderSayBtn(){
   $("#sayLabel").classList.toggle("hide-sm", !S.sayMode);         // while it is on, its name is always shown
 }
 async function toggleSay(){
-  if(!featOn("say")) return toast("info", FEATS.find(f => f[0] === "say")[1] + " is turned off. Turn it on in Setup › Features.");
+  if(!featOn("say")) return toast("info", FEATS.find(f => f[0] === "say")[1] + " is turned off. Turn it on in Setup › More › Features.");
   if(!S.running && !S.sayMode) return toast("info", "Start the meeting first, then turn say mode on and speak in " + myLang().name + ".");
   if(S.sayBusy) return;                                      // a second quick press waits for the first
   S.sayBusy = true;
@@ -5264,7 +5503,7 @@ $("#sayClose").onclick = () => { if(S.sayMode) toggleSay(); hideSayCard(); };
 $("#sayCopy").onclick = () => { if(S.sayDone && S.sayDone.text) copyText(S.sayDone.text, "Sentence copied."); };
 
 async function markLine(id){
-  if(!featOn("marks")) return toast("info", FEATS.find(f => f[0] === "marks")[1] + " is turned off. Turn it on in Setup › Features.");
+  if(!featOn("marks")) return toast("info", FEATS.find(f => f[0] === "marks")[1] + " is turned off. Turn it on in Setup › More › Features.");
   const r = await api("mark", id == null ? {} : {entry_id: id});
   if(!r.ok) return toast("info", r.error || "Nothing was marked.");
   const e = S.entries.get(r.id); if(e){ e.marked = r.marked; const el = document.getElementById("e" + e.id); if(el) fillEntry(el, e); }
@@ -5304,7 +5543,7 @@ function renderNotes(){
   const box = $("#notesBox"); if(!box) return;
   box.hidden = !featOn("notes") || OVERLAY || !(S.running || S.sessionFile);
   const nf = $("#notesFull"); if(nf) nf.hidden = S.running;
-  const lab = $("#notesLabel"); if(lab) lab.textContent = S.running ? "My notes" : "My notes · last meeting";
+  const lab = $("#notesLabel"); if(lab) setH(lab, "My notes" + (S.running ? "" : `<span class="n-last"> · last meeting</span>`));
 }
 function fillNotes(){
   const t = $("#myNotes"); if(!t) return;
@@ -5340,7 +5579,7 @@ addEventListener("pagehide", () => {
 });
 $("#notesFull").onclick = () => openFullNotes(true);
 async function openFullNotes(make){
-  if(!featOn("notes")) return toast("info", FEATS.find(f => f[0] === "notes")[1] + " is turned off. Turn it on in Setup › Features.");
+  if(!featOn("notes")) return toast("info", FEATS.find(f => f[0] === "notes")[1] + " is turned off. Turn it on in Setup › More › Features.");
   if(notesTimer){ clearTimeout(notesTimer); await saveNotes(); }
   if(["working", "streaming"].includes(S.nfState)) return showFullNotes(S.nfLast || {state: "working"});
   if(S.notesFull && !make) return showFullNotes({state: "done", text: S.notesFull});
@@ -5431,7 +5670,7 @@ function statTiles(st){
   return `<div class="stat-tiles" dir="ltr">${tiles.map(t => `<div class="stat-tile"><b>${esc(t[0])}</b><span>${esc(t[1])}</span></div>`).join("")}</div>${more}<div class="help" dir="ltr" style="margin:-4px 0 8px">*Speech-to-text often leaves out “um” and “uh”, so this is a minimum.</div>`;
 }
 async function openFeedback(again){
-  if(!featOn("after")) return toast("info", FEATS.find(f => f[0] === "after")[1] + " is turned off. Turn it on in Setup › Features.");
+  if(!featOn("after")) return toast("info", FEATS.find(f => f[0] === "after")[1] + " is turned off. Turn it on in Setup › More › Features.");
   if(!again && S.feedback && !S.fbBusy && S.entries.size - (S.fbLines ?? S.entries.size) < 5){ showFeedback({state: "done", text: S.feedback}); return; }
   if(S.fbBusy){ showFeedback(S.fbLast || {state: "working", note: "Working…"}); return; }
   S.fbBusy = true; S.fbLast = null;
@@ -5486,11 +5725,11 @@ function scoreBox(sc){
 
 /* prepare for the job (from the advert) */
 function openJobPrep(){
-  if(!featOn("prep")) return toast("info", FEATS.find(f => f[0] === "prep")[1] + " is turned off. Turn it on in Setup › Features.");
+  if(!featOn("prep")) return toast("info", FEATS.find(f => f[0] === "prep")[1] + " is turned off. Turn it on in Setup › More › Features.");
   openTool("jobprep", "Prepare for the job", "list");
   $("#toolBody").innerHTML = `<div class="field"><label for="jpAd">Paste the job advert</label>
     <textarea class="input" id="jpAd" rows="7" maxlength="8000" placeholder="Job title, tasks, requirements …"></textarea>
-    <div class="help">It uses your background (Setup › Answers › About you). The advert is also kept, so the answers in the meeting stress the experience it asks for.</div></div>
+    <div class="help">It uses your background (Setup › Me & answers › About you). The advert is also kept, so the answers in the meeting stress the experience it asks for.</div></div>
     <div class="input-row"><button class="btn primary" id="jpGo">${icon("sparkles")}Write the sheet</button></div><div id="jpOut" style="margin-top:12px"></div>`;
   $("#jpAd").value = (S.cfg && S.cfg.job_ad) || "";
   $("#toolNote").innerHTML = ""; toolActions([]);
@@ -5530,7 +5769,7 @@ function practiceLeave(){
 }
 function prNote(html){ $("#toolNote").innerHTML = html || ""; }
 async function openPractice(){
-  if(!featOn("prep")) return toast("info", FEATS.find(f => f[0] === "prep")[1] + " is turned off. Turn it on in Setup › Features.");
+  if(!featOn("prep")) return toast("info", FEATS.find(f => f[0] === "prep")[1] + " is turned off. Turn it on in Setup › More › Features.");
   openTool("practice", "Practice interview", "play");
   if(S.pr && ["ask", "result"].includes(S.pr.phase) && Array.isArray(S.pr.qs) && S.pr.qs.length){ return S.pr.phase === "ask" ? prAsk(true) : prResult(); }
   S.pr = {phase: "setup"}; prSetup();
@@ -5685,7 +5924,7 @@ async function prFinish(){
 /* help me say */
 const TONES = [["natural", "Natural"], ["formal", "Formal"], ["short", "Short"], ["friendly", "Friendly"], ["confident", "Confident"]];
 function openSay(){
-  if(!featOn("answers")) return toast("info", FEATS.find(f => f[0] === "answers")[1] + " is turned off. Turn it on in Setup › Features.");
+  if(!featOn("answers")) return toast("info", FEATS.find(f => f[0] === "answers")[1] + " is turned off. Turn it on in Setup › More › Features.");
   const c = S.cfg || {}, codes = [...new Set([c.answer_language !== "same" ? c.answer_language : null, ...(c.languages || [])].filter(Boolean))];
   openTool("say", "Help me say", "edit");
   $("#toolBody").innerHTML = `<div class="field"><label for="hmText">What do you want to say? Write it roughly, in any language.</label>
@@ -5875,7 +6114,7 @@ async function runHideTest(){
   out.className = "help " + (m[0] === "ok" ? "ok" : m[0] === "err" ? "err" : "");
   out.textContent = m[1];
 }
-$("#hidePill").onclick = () => openDrawer("display");
+$("#hidePill").onclick = () => openDrawer("overlay");
 $("#hideTestBtn").onclick = runHideTest;
 $("#hideToggle").onchange = () => {
   if(!S.cfg) return;

@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks for reporting! Please never paste API keys. The log is in Setup › Log (or `Data/app.log`).
+        Thanks for reporting! Please never paste API keys. The log is in Setup › More › Log (or `Data/app.log`).
   - type: input
     id: version
     attributes:
@@ -36,5 +36,5 @@ body:
     id: log
     attributes:
       label: Relevant log lines
-      description: Setup › Log › Problems only. Remove anything private.
+      description: Setup › More › Log › Problems only. Remove anything private.
       render: text

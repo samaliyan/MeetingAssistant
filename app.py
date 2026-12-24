@@ -67,7 +67,7 @@ try:
 except Exception:  # missing or libsndfile problem -> plain WAV upload
     sf = None
 
-VERSION = "6.44"
+VERSION = "6.45"
 FROZEN = bool(getattr(sys, "frozen", False))          # running as MeetingAssistant.exe
 # files that ship with the program (read-only) ...
 RES_DIR = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
@@ -270,6 +270,7 @@ DEFAULTS = {
     "save_audio": False,         # keep the sound of each meeting (small .ogg files next to the meeting file) to replay lines
     "features": {},              # parts turned off by the user, e.g. {"answers": False}; missing = on
     "hide_from_share": False,    # the window is hidden from screen sharing and recordings (Windows)
+    "screen_told": "",           # (6.45) the service the user was told gets the pictures of the screen (asked once for each)
     "screen_provider": "",       # who reads a screenshot: "" = the service that writes answers
     "screen_model": "",          # "" = chosen automatically from the service's model list
     "screen_delay": "3",         # seconds between pressing 'Read my screen' and the picture being taken
@@ -297,7 +298,7 @@ PRESETS = {
     "custom":     {"name": "My service", "base_url": "", "use_proxy": True},
 }
 TASKS = {"stt": "Speech to text", "tr": "Translation", "ans": "Answers"}
-# Parts of the program that can be turned off (Setup › Features): off = hidden, nothing sent, no service needed.
+# Parts of the program that can be turned off (Setup › More › Features): off = hidden, nothing sent, no service needed.
 FEATURES = {"translate": "Translation", "answers": "Suggested answers", "coach": "Coach", "overlay": "Overlay",
             "screen": "Screen reading", "prep": "Interview prep", "after": "After the meeting", "files": "Files and links",
             "say": "Say it in my language", "marks": "Mark moments", "notes": "My notes", "detect": "Meeting reminder"}
@@ -356,7 +357,7 @@ def in_person(cfg):
 
 
 def coach_on(cfg):
-    return feat(cfg, "coach")                         # (one switch: Setup › Features › Coach)
+    return feat(cfg, "coach")                         # (one switch: Setup › More › Features › Coach)
 
 
 def feature_off(cfg, name):
@@ -367,7 +368,7 @@ def feature_off(cfg, name):
         return {"ok": False, "feature": name,
                 "error": f"{FEATURES[name]} is paused in subtitle mode. Press Subtitles to go back to meeting mode."}
     return {"ok": False, "feature": name,
-            "error": f"{FEATURES[name]} is turned off. Turn it on in Setup › Features."}
+            "error": f"{FEATURES[name]} is turned off. Turn it on in Setup › More › Features."}
 KEEP_FROM_OLD = ("api_key", "proxy", "language", "languages", "context", "answer_style", "about_me",
                  "translate_me", "me_label", "them_label")
 MODES = {
@@ -428,7 +429,7 @@ CHOICES = {"answer_mode": ("smart", "fast"),
 RANGES = {"sensitivity": (1, 10), "mic_gain": (25, 300), "text_size": (80, 170), "answer_size": (14, 48), "overlay_alpha": (30, 100), "overlay_text": (30, 100),
           "preview_ms": (1000, 10000), "live_tr_words": (0, 20), "local_preview_ms": (500, 5000)}
 
-# ---- keyboard shortcuts (6.37): every key can be changed in Setup › Keys ------------------------------------------
+# ---- keyboard shortcuts (6.37): every key can be changed in Setup › More › Keys ------------------------------------------
 # (id, where it works, default, what it does, the part it belongs to ("" = always there), when a key from any program
 # is held: "always" | "meeting" (during a meeting) | "overlay" (while the see-through window is on) | "busy" (during
 # a meeting or while the see-through window is on: Ctrl+Alt is AltGr on many keyboards, so not held all the time))
@@ -448,7 +449,7 @@ KEY_ACTIONS = (
     ("coach", "window", "F4", "Ask the coach: what should I do or say now?", "coach", ""),
     ("say", "window", "F6", "Say mode on / off: speak in your language, get the sentence to say", "say", ""),
     ("mark", "window", "F7", "Mark this moment as important", "marks", ""),
-    ("g_overlay", "global", "Ctrl+Alt+O", "See-through answer window on / off", "overlay", "always"),
+    ("g_overlay", "global", "Ctrl+Alt+O", "Overlay on / off", "overlay", "always"),
     ("g_screen", "global", "Ctrl+Alt+S", "Read the screen at once (during a meeting: the answer comes in the meeting)", "screen", "busy"),
     ("g_area", "global", "Ctrl+Alt+D", "Draw an area and read it (during a meeting: the answer comes in the meeting)", "screen", "busy"),
     ("g_answer", "global", "Ctrl+Alt+A", "Answer now", "answers", "overlay"),
@@ -456,13 +457,13 @@ KEY_ACTIONS = (
     ("g_mark", "global", "Ctrl+Alt+K", "Mark this moment", "marks", "meeting"),
     ("g_say", "global", "Ctrl+Alt+J", "Say mode on / off", "say", "meeting"),
     ("g_subs", "global", "Ctrl+Alt+T", "Video mode (subtitles) on / off", "", "overlay"),
-    ("g_prev", "global", "Ctrl+Alt+Left", "See-through window: earlier answer", "overlay", "overlay"),
-    ("g_next", "global", "Ctrl+Alt+Right", "See-through window: newer answer", "overlay", "overlay"),
-    ("g_up", "global", "Ctrl+Alt+Up", "See-through window: scroll up", "overlay", "overlay"),
-    ("g_down", "global", "Ctrl+Alt+Down", "See-through window: scroll down", "overlay", "overlay"),
-    ("g_more", "global", "Ctrl+Alt+PageUp", "See-through window: more solid", "overlay", "overlay"),
-    ("g_less", "global", "Ctrl+Alt+PageDown", "See-through window: more see-through", "overlay", "overlay"),
-    ("g_move", "global", "Ctrl+Alt+M", "See-through window: move mode (then arrows, Home / End)", "overlay", "overlay"),
+    ("g_prev", "global", "Ctrl+Alt+Left", "Overlay: earlier answer", "overlay", "overlay"),
+    ("g_next", "global", "Ctrl+Alt+Right", "Overlay: newer answer", "overlay", "overlay"),
+    ("g_up", "global", "Ctrl+Alt+Up", "Overlay: scroll up", "overlay", "overlay"),
+    ("g_down", "global", "Ctrl+Alt+Down", "Overlay: scroll down", "overlay", "overlay"),
+    ("g_more", "global", "Ctrl+Alt+PageUp", "Overlay: more solid", "overlay", "overlay"),
+    ("g_less", "global", "Ctrl+Alt+PageDown", "Overlay: more see-through", "overlay", "overlay"),
+    ("g_move", "global", "Ctrl+Alt+M", "Overlay: move mode (then arrows, Home / End)", "overlay", "overlay"),
 )
 KEY_IDS = tuple(a[0] for a in KEY_ACTIONS)
 KEY_INFO = {a[0]: {"scope": a[1], "default": a[2], "text": a[3], "part": a[4], "when": a[5]} for a in KEY_ACTIONS}
@@ -708,7 +709,7 @@ def clean_langs(v):
 
 
 _log_lock = threading.Lock()
-LOG_LINES = collections.deque(maxlen=600)      # shown in Setup › Log
+LOG_LINES = collections.deque(maxlen=600)      # shown in Setup › More › Log
 LOG_LISTENERS = []
 
 
@@ -1128,6 +1129,7 @@ def sanitize(cfg):
     out["glossary"] = out["glossary"][:3000]
     out["job_ad"] = out["job_ad"][:8000]
     sp = re.sub(r"[^a-z0-9_-]", "", out["screen_provider"].lower())[:40]
+    out["screen_told"] = re.sub(r"[^a-z0-9_-]", "", str(out.get("screen_told") or "").lower())[:40]
     out["screen_provider"] = sp          # (6.44: also a removed one. "" = automatic would send pictures to another service)
     out["screen_model"] = out["screen_model"].strip()[:120]
     old_shift = out["hotkeys"] == "ctrl_alt_shift"             # (before 6.37: one choice for all the keys)
@@ -1770,12 +1772,12 @@ def friendly_audio_error(e, device_name=""):
     dev = f" ({device_name})" if device_name else ""
     if "-9999" in s or "Unanticipated host error" in s:
         return (f"Windows refused to share this sound device{dev}. Choose another speaker/headphone "
-                "in Setup › Audio (for Bluetooth pick the 'Headphones' entry, not 'Headset / Hands-Free'), "
-                "then press 'Check audio devices' in Setup › Log.")
+                "in Setup › Sound (for Bluetooth pick the 'Headphones' entry, not 'Headset / Hands-Free'), "
+                "then press 'Check audio devices' in Setup › More › Log.")
     if "-9996" in s or "Invalid device" in s:
-        return "The selected audio device is not available. Choose another one in Setup › Audio."
+        return "The selected audio device is not available. Choose another one in Setup › Sound."
     if "-9997" in s or "sample rate" in s.lower():
-        return "The audio device refused its sample rate. Try another device in Setup › Audio."
+        return "The audio device refused its sample rate. Try another device in Setup › Sound."
     if "-9985" in s or "unavailable" in s.lower():
         return "The audio device is busy or blocked. Check Windows microphone privacy settings."
     return "Audio error: " + short(s)
@@ -2240,7 +2242,7 @@ class AudioCapture(threading.Thread):
                 log(f"{what}: OK — audio is arriving (loudest level so far {self.peak:.3f}).")
             elif self.source == "me":
                 log("Microphone: no audio arrives from this device. Check Windows microphone privacy "
-                    "settings or choose another microphone in Setup › Audio.", level="error")
+                    "settings or choose another microphone in Setup › Sound.", level="error")
             else:
                 log("Computer sound: no sound has played yet. This is normal if nothing is playing — "
                     "a line will appear here when the first sound arrives.")
@@ -2553,7 +2555,7 @@ def audio_check(cfg):
                     add("Trying the other speaker devices:")
                     for d in others:
                         if trial(d, "alternative"):
-                            add(f"   >>> This one works. In Setup › Audio choose: {d['name'].replace(' [Loopback]', '')}")
+                            add(f"   >>> This one works. In Setup › Sound choose: {d['name'].replace(' [Loopback]', '')}")
         else:
             add("")
             add("No loopback device found for the selected speakers.")
@@ -7246,7 +7248,7 @@ def screen_prompt(c):
     extra = mode_text(c, "answer")
     extra = "" if "NO_REPLY" in extra else extra             # (lecture mode's "stay quiet" is for live answers)
     style = re.sub(r"\s+", " ", str(c.get("answer_style") or "")).strip()[:1500]
-    style = (f"How the user wants answers (Setup › Answers) - follow it in the ANSWER part (its level, depth, length "
+    style = (f"How the user wants answers (Setup › Me & answers) - follow it in the ANSWER part (its level, depth, length "
              f"and tone); the markers and the multiple-choice first line stay as described above: {style}\n") if style else ""
     return (f"You help {c['me_label']} (a {lang_name(ml)} speaker) during a meeting, interview or lesson. The picture is a "
             "screenshot of their screen (or of a part of it): it may show a question, a coding task, a slide, a chart, "
@@ -8083,11 +8085,12 @@ class Session:
                     pass
             os.replace(tmp, self.path)
             if getattr(self, "save_bad", False):
-                self.save_bad = False
+                self.save_bad, self.unsaved_text = False, ""
                 save_alert("info", "The meeting is saved again.")
         except Exception as e:
             self.dirty = True
             log("save failed:", e)
+            self.unsaved_text = "\n".join(out)                  # (6.45) "Save a copy elsewhere" writes this
             try:
                 os.remove(self.path + ".tmp")
             except OSError:
@@ -12217,7 +12220,7 @@ class VoiceID:
     1. it was said while I held the key (Right Ctrl, or the on-screen button)  -> me (and my print learns from it);
     2. it is like my voice print                                                 -> me;
     3. otherwise another person: the same as an earlier voice, or a new one     -> Person 1, Person 2 ...
-    My print is learned once (10 s, Setup › Audio), from the key, and from every correction on a line."""
+    My print is learned once (10 s, Setup › Sound), from the key, and from every correction on a line."""
 
     def __init__(self, path=None, prints=None):
         self.path = path or VOICE_PATH
@@ -13088,7 +13091,7 @@ class App:
     # ---- state for the window ------------------------------------------------------
     def public_config(self):
         c = dict(self.cfg)
-        c["key_actions"] = [{"id": a, **KEY_INFO[a]} for a in KEY_IDS]     # (the page builds Setup › Keys from it)
+        c["key_actions"] = [{"id": a, **KEY_INFO[a]} for a in KEY_IDS]     # (the page builds Setup › More › Keys from it)
         key = c.pop("api_key")
         c["has_key"] = bool(key)
         c["key_hint"] = ("…" + key[-4:]) if len(key) >= 8 else ""
@@ -13575,7 +13578,7 @@ class App:
         if want_mic and mic is None:
             problems.append("No microphone found.")
         if loop is None and want_loop:
-            problems.append("Could not capture the computer's sound — check the speaker device in Setup › Audio.")
+            problems.append("Could not capture the computer's sound — check the speaker device in Setup › Sound.")
         live_src = "them" if want_loop else "me"          # the source whose speech gets live text (the other side)
         for dev, src in ((mic, "me"), (loop, "them")):
             if dev is not None and (src == "them" or want_mic):
@@ -13733,11 +13736,11 @@ class App:
             elif in_person(self.cfg):
                 if not any(c.source == "me" for c in self.captures):
                     return undo("The microphone cannot be heard, and in-person mode listens only to it. "
-                                "Choose it in Setup › Audio, then press Start.")
+                                "Choose it in Setup › Sound, then press Start.")
             elif not any(c.source == "them" for c in self.captures) and (not self.cfg["answer_me"] or self.cfg["subtitles"]):
                 what = "the video's sound" if self.cfg["subtitles"] else "the interviewer's voice"
                 return undo(f"The computer's sound ({what}) cannot be captured, so nothing would be heard. "
-                            "Choose your speakers or headphones in Setup › Audio, then press Start.")
+                            "Choose your speakers or headphones in Setup › Sound, then press Start.")
             self._set_review(None)
             self.running = True
             self.started_at = time.time()
@@ -13771,7 +13774,7 @@ class App:
 
     def _watch_devices(self, engine):
         """During a meeting: if Windows switches the default speaker or microphone (headphones plugged in,
-        Bluetooth connected), follow it — only when Setup › Audio is on 'Windows default'."""
+        Bluetooth connected), follow it — only when Setup › Sound is on 'Windows default'."""
         com = com_init()
         try:
             try:
@@ -14193,11 +14196,11 @@ class App:
         usable = lambda x: x not in ("", "llm", "local") and bool(self.provider(x)) and \
             bool(self.provider(x).get("api_key")) and self.provider(x).get("kind") != "live"
         if pid in ("llm", "local"):
-            raise APIError("The local model cannot read pictures. Choose an online service in Setup › Services › Reading the screen.")
+            raise APIError("The local model cannot read pictures. Choose an online service in Setup › Services › Who does what › Reading the screen.")
         if pid and not usable(pid):                    # (6.44) a picture never goes to another service than the chosen one
             name = (self.provider(pid) or {}).get("name", "The chosen service")
             raise APIError(f"{name} is chosen for reading the screen, but it cannot be used (removed, or no API key). "
-                           "Choose another one in Setup › Services › Reading the screen.")
+                           "Choose another one in Setup › Services › Who does what › Reading the screen.")
         if not pid:
             pid = next((x for x in [c["ans_provider"], "groq"] + [p["id"] for p in c["providers"]] if usable(x)), "")
         if not pid:
@@ -14208,16 +14211,16 @@ class App:
                 ids = self.model_ids(pid)
             except APIError as e:
                 raise APIError(f"{self.provider(pid)['name']}: the model list could not be read ({short(e, 100)}). "
-                               "Type a model name in Setup › Services › Reading the screen.")
+                               "Type a model name in Setup › Services › Who does what › Reading the screen.")
             model = pick_vision(self.model_infos_cached(pid)) or guess_vision_model(ids)
             log(f"Screen reading: picked {model} at {pid}")
             if not model:
                 raise APIError(f"No picture-reading model was found at {self.provider(pid)['name']}. "
-                               "Type one in Setup › Services › Reading the screen.")
+                               "Type one in Setup › Services › Who does what › Reading the screen.")
         return pid, model
 
     def api_set_key(self, action="", key=""):
-        """Setup › Keys: one action gets a new key ("" = no key). Refused with the reason when it cannot be used."""
+        """Setup › More › Keys: one action gets a new key ("" = no key). Refused with the reason when it cannot be used."""
         if action not in KEY_INFO:
             return {"ok": False, "error": "Unknown action."}
         combo = ""
@@ -14249,7 +14252,30 @@ class App:
 
     SCREEN_WHAT = ("screen", "window", "area", "same")
 
-    def api_screen(self, new_area=False, now=False, what="", from_key=False):
+    def screen_notice(self, told="", from_key=False):
+        """(6.45) Before the first picture goes to a service, the user is told which one. None: go on. Otherwise the answer
+        for the page (need_ok: it asks and calls again with told) or, for a key from another program, a message: the
+        second press sends. No question box there: it would be seen by everybody while the screen is shared."""
+        try:
+            pid = self.vision_target(quick=True)[0]
+        except APIError:
+            return None                                  # (no service can read it: the job says why)
+        if self.cfg.get("screen_told") == pid:
+            return None
+        if told == pid or (from_key and self.screen_asked == pid):
+            self.api_save_config(screen_told=pid)
+            self.cfg["screen_told"] = pid                # (also when the settings file cannot be written now)
+            return None
+        name = (self.provider(pid) or {}).get("name", pid)
+        if not from_key:
+            return {"ok": False, "need_ok": pid, "service": name}
+        self.screen_asked = pid
+        return {"ok": False, "error": f"Nothing was sent yet. The picture goes to {name}, an online service. "
+                                      "Press the key again to send it (asked once)."}
+
+    screen_asked = ""
+
+    def api_screen(self, new_area=False, now=False, what="", from_key=False, told=""):
         """Read the screen. what: "screen" | "window" | "area" | "same" (the buttons of Read my screen), "" = the
         choice in Read my screen (F3 and its key from any program); new_area: draw a new area this time (Shift+F3,
         New area); now: no countdown; from_key: pressed from another program (the window of this program stays as
@@ -14260,6 +14286,9 @@ class App:
         if not SCREEN_CAPTURE:
             return {"ok": False, "error": "Reading the screen works on Windows only."}
         what = what if what in self.SCREEN_WHAT else ""
+        notice = self.screen_notice(str(told or ""), from_key)
+        if notice:
+            return notice
         with self.lock:
             if self.screen_busy:
                 return {"ok": False, "error": "The screen is already being read."}
@@ -14411,7 +14440,7 @@ class App:
             gone = re.search(r"does not exist|not found|no access|decommission|deprecated", str(e), re.I)
             note = ((f"The model '{model}' is not available at this service: " if gone
                      else "This model did not accept the picture: ") + short(e, 160)
-                    + " — clear the model name in Setup › Services › Reading the screen to pick one automatically, "
+                    + " — clear the model name in Setup › Services › Who does what › Reading the screen to pick one automatically, "
                       "or type a model that this service has and that can read pictures.")
             self._screen_failed(live, eid, note, wait)
         except Exception as e:
@@ -14459,7 +14488,7 @@ class App:
             return {"ok": False, "error": "Start the meeting first."}
         text = str(text or "").strip()[:400]
         if not coach_on(eng.cfg):
-            return {"ok": False, "error": "The coach is off (Setup › Features › Coach)."}
+            return {"ok": False, "error": "The coach is off (Setup › More › Features › Coach)."}
         if not eng._help_lock.acquire(blocking=False):
             return {"ok": False, "error": "The coach is still answering. One moment."}
         try:
@@ -14506,9 +14535,9 @@ class App:
         if not live:
             return {"ok": False, "error": "Start the meeting first."}
         if not self.cfg.get("transcribe_me"):
-            return {"ok": False, "error": "Your microphone is not used: turn on Setup › Audio › Transcribe my voice."}
+            return {"ok": False, "error": "Your microphone is not used: turn on Setup › Sound › Transcribe my voice."}
         if not any(getattr(c, "source", "") == "me" for c in (self.captures or [])):
-            return {"ok": False, "error": "No microphone is being heard. Choose it in Setup › Audio and start again."}
+            return {"ok": False, "error": "No microphone is being heard. Choose it in Setup › Sound and start again."}
         ml = self.cfg["my_language"]
         targets = eng.stt_targets("me")
         if not targets:
@@ -14758,7 +14787,7 @@ class App:
                        f"Only {q['speech']:.0f} s of speech was heard (at least 4 s are needed)")
                 reason = "silent" if q["peak"] < 0.002 else "quiet" if q["peak"] < 0.05 else "short"
                 return emit(state="error", reason=reason, quality=q,
-                            note=f"{why} ({mic_txt}). Check the microphone in Setup › Audio (Test for 30 seconds), and in "
+                            note=f"{why} ({mic_txt}). Check the microphone in Setup › Sound (Test for 30 seconds), and in "
                                  "Windows: Settings › Privacy › Microphone › Let desktop apps access your microphone. "
                                  "Then read the sentence aloud again.")
             pieces = q.pop("pieces")
@@ -14931,7 +14960,7 @@ class App:
         if off:
             return off
         if not (str(self.cfg.get("job_ad") or "").strip() or about_text(self.cfg).strip()):
-            return {"ok": False, "error": "Add the job advert (Setup › Meeting) or write About you (Setup › Answers) first."}
+            return {"ok": False, "error": "Add the job advert (Setup › Meeting) or write About you (Setup › Me & answers) first."}
         eng = self.helper() or self.tool_engine()
         try:
             terms = eng.glossary_suggest()
@@ -14956,7 +14985,7 @@ class App:
         hits, checked = search_meetings(MEETINGS_DIR, query, days)
         out = {"ok": True, "more": len(hits) >= 40, "matches": hits, "checked": checked, "days": days, "answer": ""}
         if ask and hits and not feat(self.cfg, "answers"):
-            out["answer_error"] = "Suggested answers are turned off (Setup › Features): only the matches are shown."
+            out["answer_error"] = "Suggested answers are turned off (Setup › More › Features): only the matches are shown."
         elif ask and hits:
             try:
                 out["answer"] = (self.helper() or self.tool_engine()).ask_past(query, hits)
@@ -15075,7 +15104,7 @@ class App:
             except Exception as e:
                 add("pywebview", "bad", "not loaded: " + short(e, 100))
             if self.cfg["hotkeys"] == "off":
-                add("Keys from any program", "info", "Turned off in Setup › Keys: use the buttons and the window's keys.")
+                add("Keys from any program", "info", "Turned off in Setup › More › Keys: use the buttons and the window's keys.")
             else:
                 import ctypes
                 from ctypes import wintypes as wt
@@ -15109,7 +15138,7 @@ class App:
                     "free" if not (bad or letters) else "; ".join(x for x in (
                         bad and "used by another program: " + ", ".join(bad),
                         letters and "type a letter on your keyboard (AltGr), not used: " + ", ".join(letters)) if x)
-                    + ". Choose others in Setup › Keys.")
+                    + ". Choose others in Setup › More › Keys.")
             try:
                 dev = list_devices()
                 if dev.get("error"):
@@ -15150,7 +15179,7 @@ class App:
             ("found: " + ffp) if ffp else "not found: only mp3, wav, flac and ogg files can be read, and links do not work. "
             "To install it, open cmd, type this line and press Enter:\nwinget install Gyan.FFmpeg")
         if overlay_live and not feat(self.cfg, "overlay"):
-            add("Overlay test", "info", "The overlay is turned off in Setup › Features.")
+            add("Overlay test", "info", "The overlay is turned off in Setup › More › Features.")
         elif overlay_live and sys.platform == "win32":
             if self.overlay.on:
                 k = key_label(self.cfg, "g_overlay")
@@ -15475,7 +15504,7 @@ class App:
             elif self.cfg.get("save_audio"):
                 why = "There is no sound for this meeting: it was held before “Keep the sound of meetings” was on, or the sound files were deleted."
             else:
-                why = "There is no sound for this meeting. To hear lines again next time, turn on Setup › Audio › “Keep the sound of meetings”."
+                why = "There is no sound for this meeting. To hear lines again next time, turn on Setup › Sound › “Keep the sound of meetings”."
             return {"ok": False, "error": why}
         key = secrets.token_urlsafe(12)
         with self.lock:
@@ -15843,8 +15872,52 @@ class App:
             if chat or audio:
                 lines.append("Groq's free plan has no credit — only these limits, which refill by themselves.")
 
-    def api_test_services(self):
-        """Really runs each part once with the chosen service (no backup) and times it."""
+    def api_save_copy(self):
+        """(6.45) The meeting file cannot be written (full disk, locked folder): the text goes to the first folder that works."""
+        with self.lock:
+            known = [self.session, self.last_session, self.resumable, *getattr(self, "older", {})]
+        bad, seen = [], set()
+        for x in known:                                  # (every meeting that waits, not only the newest one)
+            if x is not None and id(x) not in seen and getattr(x, "save_bad", False) and getattr(x, "unsaved_text", ""):
+                bad.append((x.path, x.unsaved_text))
+            seen.add(id(x))
+        if not bad:
+            return {"ok": True, "none": True, "path": ""}
+        home = os.path.expanduser("~")
+        places = [os.path.join(home, d) for d in ("Documents", "Downloads", "Desktop")] + [home]
+        if sys.platform == "win32":
+            places += [f"{d}:\\" for d in "DEFGH"]
+        done = [self._copy_to_first(places, os.path.splitext(os.path.basename(path))[0] + "_copy.md", text) for path, text in bad]
+        if all(done):
+            return {"ok": True, "path": " · ".join(done)}
+        return {"ok": False, "error": "No other folder could be written either. Free some space, or copy the text with the copy "
+                                      "button above the transcript."}
+
+    @staticmethod
+    def _copy_to_first(places, name, text):
+        """Writes text as name in the first folder that takes it whole; its path, or "". An earlier copy stays until then."""
+        for d in places:
+            path = os.path.join(d, name)
+            tmp = path + ".tmp"
+            try:
+                if not os.path.isdir(d):
+                    continue
+                with open(tmp, "w", encoding="utf-8", errors="replace") as f:
+                    f.write(text)
+                    f.flush()
+                    os.fsync(f.fileno())
+                shutil.move(tmp, path)
+                return path
+            except OSError as e:
+                log("copy of the meeting not written to", d, short(e, 80), level="warn")
+                try:
+                    os.remove(tmp)
+                except OSError:
+                    pass
+        return ""
+
+    def api_test_services(self, task=""):
+        """Really runs each part once with the chosen service (no backup) and times it. task: only this part."""
         c = self.cfg
         results = []
 
@@ -15967,10 +16040,14 @@ class App:
 
         has_fa = lambda t: (in_language(t, c["my_language"]), f"The reply is not in {lang_name(c['my_language'])}.")
         has_text = lambda t: (len(t.strip()) > 5, "The reply is empty.")
-        run("stt", stt)
-        run("tr", chat(translate_system(c), "Translate:\nCan you briefly introduce yourself?", has_fa))
-        run("ans", chat("You help a user in a job interview. Answer in 1-2 short sentences.",
-                        "Question: What is the difference between TCP and UDP?", has_text))
+        parts = [task] if task in TASKS else list(TASKS)
+        if "stt" in parts:
+            run("stt", stt)
+        if "tr" in parts:
+            run("tr", chat(translate_system(c), "Translate:\nCan you briefly introduce yourself?", has_fa))
+        if "ans" in parts:
+            run("ans", chat("You help a user in a job interview. Answer in 1-2 short sentences.",
+                            "Question: What is the difference between TCP and UDP?", has_text))
         return {"ok": True, "results": results}
 
     # ---- local AI model for translation and answers -----------------------------------------------
@@ -17667,7 +17744,7 @@ def run_overlay_helper(argv):
                               "" if mode != "shown" or not hide else
                               "Windows would not hide the see-through window from screen sharing: it is visible.")
             keys = {}
-            # the move key follows Setup › Keys (read when the overlay opens). Moving with keys: the arrows (Home / End:
+            # the move key follows Setup › More › Keys (read when the overlay opens). Moving with keys: the arrows (Home / End:
             # bigger / smaller) while move mode is on; with keys from any program on, also Ctrl+Alt+Shift+arrows.
             try:
                 with open(CONFIG_PATH, "r", encoding="utf-8") as f:
@@ -18232,7 +18309,7 @@ class Overlay:
     KEY_REPEAT = ("g_prev", "g_next", "g_up", "g_down")                # held down: they repeat
 
     def wanted_keys(self):
-        """{action: key} that should be held from any program right now (Setup › Keys, the parts that are on, the
+        """{action: key} that should be held from any program right now (Setup › More › Keys, the parts that are on, the
         meeting, the see-through window). None while the page is taking a new key (so it can be pressed there)."""
         c = self.app.cfg
         if c.get("hotkeys") == "off" or time.time() < getattr(self, "keys_paused", 0):
@@ -18282,12 +18359,12 @@ class Overlay:
                         what = KEY_INFO[a]["text"].lower()
                         if new:                                  # another key by itself, said once
                             note = (f"{combo} types a letter on your keyboard (AltGr), so “{what}” now uses {new}. "
-                                    "You can change it in Setup › Keys.")
+                                    "You can change it in Setup › More › Keys.")
                             threading.Thread(target=self.app.api_save_config, daemon=True,
                                              kwargs={"keys": dict(self.app.cfg["keys"], **{a: new})}).start()
                         else:
                             note = (f"{combo} types a letter on your keyboard (AltGr), so it is not used for “{what}” — "
-                                    "the letter stays typeable. Choose another key in Setup › Keys (an F key).")
+                                    "the letter stays typeable. Choose another key in Setup › More › Keys (an F key).")
                         log(note, level="warn")
                         self.app.hub.toast("warn", note)
                     failed[(a, combo)] = time.time()
@@ -18302,7 +18379,7 @@ class Overlay:
                     twin = key_label(self.app.cfg, KEY_TWINS.get(a, "")) if a in KEY_TWINS else ""
                     twin = "" if twin == combo else twin                 # (the same key cannot reach the window either)
                     note = (f"The key {combo} ({KEY_INFO[a]['text'].lower()}) is used by another program: choose another "
-                            "in Setup › Keys" + (f", or use {twin} in the window." if twin else "."))
+                            "in Setup › More › Keys" + (f", or use {twin} in the window." if twin else "."))
                     log(note, level="warn")
                     if KEY_INFO[a]["when"] != "overlay":
                         self.app.hub.toast("warn", note)

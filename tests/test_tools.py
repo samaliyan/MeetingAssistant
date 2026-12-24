@@ -1111,7 +1111,7 @@ def test_help_key_is_single_flight(app):
     r = a.api_coach_help("x")
     assert not r["ok"] and "still" in r["error"]
     eng._help_lock.release()
-    eng.cfg["features"] = {"coach": False}                        # 6.35: one switch (Setup › Features › Coach)
+    eng.cfg["features"] = {"coach": False}                        # 6.35: one switch (Setup › More › Features › Coach)
     assert "off" in a.api_coach_help("x")["error"]
 
 
@@ -1252,7 +1252,7 @@ def test_practice_mutes_answers_and_coach(app):
 
 def test_overlay_keys_and_new_defaults(app):
     for k in ("g_overlay", "g_more", "g_less", "g_screen", "g_area", "g_answer", "g_coach", "g_up", "g_down", "g_prev", "g_next"):
-        assert app.KEY_INFO[k]["scope"] == "global"            # (6.37: every key is in Setup › Keys)
+        assert app.KEY_INFO[k]["scope"] == "global"            # (6.37: every key is in Setup › More › Keys)
     assert app.DEFAULTS["auto_screen"] is False and app.DEFAULTS["debrief_scores"] is True and app.DEFAULTS["job_ad"] == ""
 
 
@@ -2492,7 +2492,7 @@ def test_features_can_be_turned_off(app):
                          ("say_mode", {"on": True}), ("mark", {}), ("notes", {"text": "x"}), ("notes_full", {}),
                          ("glossary_suggest", {})):
             r = a.call(name, kw)
-            assert r["ok"] is False and r.get("feature") and "Setup › Features" in r["error"], (name, r)
+            assert r["ok"] is False and r.get("feature") and "Setup › More › Features" in r["error"], (name, r)
         assert a.call("recording", {"cancel": True})["ok"] is True          # stopping always works
         pub = a.public_config()
         assert pub["tasks"]["ans"]["used"] is False and pub["tasks"]["tr"]["used"] is True
@@ -3258,7 +3258,7 @@ def test_pac_answer_is_turned_into_one_proxy(app):
 
 
 def test_global_keys_can_avoid_altgr(app):
-    """Ctrl+Alt is AltGr on many keyboards: each key can get Shift (Setup › Keys), or they can be off (buttons only).
+    """Ctrl+Alt is AltGr on many keyboards: each key can get Shift (Setup › More › Keys), or they can be off (buttons only).
     Settings from before 6.37 with Ctrl+Alt+Shift chosen keep it: their keys from any program get Shift."""
     c = app.sanitize({})
     assert c["hotkeys"] == "ctrl_alt" and c["keys"]["g_screen"] == "Ctrl+Alt+S" and c["keys"]["screen"] == "F3"
