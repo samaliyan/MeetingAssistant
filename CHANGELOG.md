@@ -2,6 +2,18 @@
 
 All notable changes. The full user guide is in [Guide-EN.md](Guide-EN.md) and [Guide-FA.md](Guide-FA.md).
 
+## [6.47]
+
+The program in Persian, next to English.
+
+- **The window can be Persian** (فارسی): menus, buttons, explanations and messages, laid out from right to left, in the
+  main window and in the overlay. Choose it on the start page or in Setup › More › Display. English stays the default:
+  after the update everything looks as before.
+- Only the words of the program change. The languages of the meeting, the translation and the answers stay as you chose
+  them, and what was said, your notes, names, topics and files are shown exactly as they are.
+- Names of services, models and keys stay English. The log, the exported files and a few boxes drawn by Windows itself
+  are still English.
+
 ## [6.46]
 
 Your meetings, your jobs, your computer.

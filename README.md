@@ -16,6 +16,7 @@ Meeting Assistant listens to your **microphone** and to your **computer's sound*
 live transcript with speaker labels, translates every line into **your own language**, and suggests what to say when
 you are asked a question.
 
+- The window in English or Persian (فارسی)
 - Live transcript of both sides ("Me" / "Person 1"), with text appearing while people are still speaking
 - Instant translation into the language you choose (34 languages; right-to-left languages supported)
 - Suggested answers, in the language of the question or in a fixed language, with their meaning in your language
