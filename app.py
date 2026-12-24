@@ -7944,6 +7944,7 @@ def read_header_md(text):
     return re.sub(r"(?m)^\\(#+ )", r"\1", m.group(1)) if m else "", st.group(1) if st else ""
 
 
+OWN_KEYS = ("context", "answer_style", "glossary", "job_ad", "languages", "meeting_mode")      # what a finished meeting keeps
 _all_sessions = weakref.WeakSet()                    # every meeting still held by anything (a late summary keeps its own)
 _all_lock = threading.Lock()
 
@@ -7955,6 +7956,7 @@ class Session:
 
     def __init__(self, cfg, recording=""):
         self.cfg = cfg
+        self.was, self.old_marks = {}, set()        # the topic from before Continue (while there is no new one); marks without a date
         self.disk = None                            # (time, size, checksum) of the file as this program last knew it
         self.profile = str(cfg.get("profile") or "")
         with _all_lock:
@@ -7994,13 +7996,13 @@ class Session:
 
     def val(self, k):
         """A setting written in the meeting's file: its own after it ended, else the one in use."""
-        return self.own.get(k, self.cfg[k])
+        return self.own[k] if k in self.own else self.cfg[k] or self.was.get(k) or self.cfg[k]
 
     def freeze(self):
         """The meeting is over: the topic and style in its file stay as they were, also when the settings (or the
         profile) are changed for the next one and this meeting is saved again (a late summary, a corrected line)."""
-        for k in ("context", "answer_style", "glossary", "job_ad"):
-            self.own.setdefault(k, self.cfg[k])
+        for k in OWN_KEYS:
+            self.own.setdefault(k, self.val(k))
 
     def state(self):
         with self.lock:
@@ -8011,7 +8013,8 @@ class Session:
                     "my_notes": self.my_notes, "notes_full": self.notes_full, "names": dict(self.names),
                     "tasks": [dict(x) for x in self.tasks], "context": self.val("context"),
                     "answer_style": self.val("answer_style"), "glossary": self.val("glossary"),
-                    "job_ad": self.val("job_ad"), "profile": self.profile, "entries": rows}
+                    "job_ad": self.val("job_ad"), "languages": self.val("languages"), "meeting_mode": self.val("meeting_mode"),
+                    "profile": self.profile, "entries": rows}
 
     @classmethod
     def load_last(cls, cfg):
@@ -8039,7 +8042,7 @@ class Session:
             s.names = clean_names(d.get("names"))
             s.tasks = clean_tasks(d.get("tasks"))
             if isinstance(d.get("context"), str) and isinstance(d.get("answer_style"), str):
-                s.own = {k: d[k] for k in ("context", "answer_style", "glossary", "job_ad") if isinstance(d.get(k), str)}
+                s.own = {k: d[k] for k in OWN_KEYS if type(d.get(k)) is type(DEFAULTS[k])}
                 s.profile = str(d.get("profile") or "")
             else:                                              # (kept by a version before 6.46: they stand in its file)
                 with open(path, "r", encoding="utf-8", errors="replace") as f:
@@ -8143,6 +8146,7 @@ class Session:
                 prev = last[0]
                 t = clock(int(ln[16:18]), int(ln[19:21]), 59, move=False)
                 s.resumes.append(max(prev + 0.001, t - 59))
+                s.old_marks.add(s.resumes[-1])
                 e, part = None, ""
             elif ln == "":
                 part = ""
@@ -8408,8 +8412,10 @@ class Session:
         day = self.started.date()
         for e in rows:
             while marks and e["t0"] >= marks[0]:
-                t = datetime.datetime.fromtimestamp(marks.pop(0))
-                out += [f"*— continued on {t:%Y-%m-%d} at {t:%H:%M} —*" if t.date() != day else f"*— continued at {t:%H:%M} —*", ""]
+                t = marks.pop(0)
+                short_form = t in self.old_marks               # (as an earlier version wrote it, without the date)
+                t = datetime.datetime.fromtimestamp(t)
+                out += [f"*— continued on {t:%Y-%m-%d} at {t:%H:%M} —*" if t.date() != day and not short_form else f"*— continued at {t:%H:%M} —*", ""]
             day = datetime.datetime.fromtimestamp(e["t0"]).date()
             t = datetime.datetime.fromtimestamp(e["t0"]).strftime("%H:%M:%S")
             first, *more = str(e["text"]).split("\n")
@@ -8456,14 +8462,26 @@ class Session:
                 except OSError:
                     pass
             if self.changed_outside():                         # (6.46) someone wrote in it: that version is kept beside it
-                shutil.copy2(self.path, self.path + ".edited")
+                for n in ["", *(f"-{i}" for i in range(2, 100))]:
+                    if os.path.exists(self.path + ".edited" + n):
+                        continue
+                    try:
+                        shutil.copy2(self.path, self.path + ".edited" + n)
+                        save_alert("warn", "This meeting file was changed in another program. That version is kept as "
+                                   + os.path.basename(self.path) + ".edited" + n)
+                    except OSError as ex:
+                        log("the changed meeting file could not be copied:", short(ex, 100), level="warn")
+                    break                                      # (a copy that fails never stops the meeting from being saved)
             os.replace(tmp, self.path)
             self.note_disk(out)
             if self.recording and os.path.isabs(self.recording):    # where the recording is, to replay lines another day
                 side = os.path.splitext(self.path)[0] + ".audio.json"
-                if not os.path.exists(side):
-                    with open(side, "w", encoding="utf-8") as f:
-                        json.dump({"parts": [], "recording": self.recording}, f)
+                try:
+                    if not os.path.exists(side):
+                        with open(side, "w", encoding="utf-8") as f:
+                            json.dump({"parts": [], "recording": self.recording}, f)
+                except OSError as ex:
+                    log("the place of the recording could not be noted:", short(ex, 100))
             if getattr(self, "save_bad", False):
                 self.save_bad, self.unsaved_text = False, ""
                 save_alert("info", "The meeting is saved again.")
@@ -9613,7 +9631,7 @@ def parse_meeting_md(text):
 
 
 # every file the program writes for one meeting, after its name without ".md" (nothing else is ever deleted)
-_MEETING_PARTS_RE = re.compile(r"\.(md(\.bak|\.tmp|\.edited)?|(docx|srt|vtt|json|txt)(\.tmp)?|audio\.json(\.tmp)?|"
+_MEETING_PARTS_RE = re.compile(r"\.(md(\.bak|\.tmp|\.edited(-\d+)?)?|(docx|srt|vtt|json|txt)(\.tmp)?|audio\.json(\.tmp)?|"
                                r"(me|them)(\.\d+)?\.(ogg|flac|wav))")
 _list_cache = {}                                              # file -> ((time, size), what the list shows of it)
 
@@ -11780,7 +11798,7 @@ class Engine:
         e = self.session.get(eid)
         if not e:
             return
-        c = self.own_cfg()
+        c = self.cfg if self.session is self.app.session else self.own_cfg()      # (during a meeting: the settings of now)
         self._publish(eid, ex_state="thinking", explain="", explain_q=text)
         hist = self.session.history(e["t0"], 3, exclude=eid)
         convo = "\n".join(f"{s}: {t}" for s, t in hist)
@@ -11910,7 +11928,7 @@ class Engine:
 
     def own_cfg(self):
         """The settings, with the topic, words and advert this meeting had (another job may be chosen by now)."""
-        return {**self.cfg, **self.session.own}
+        return {**self.cfg, **{k: self.session.val(k) for k in OWN_KEYS}}
 
     # ---- 6.46: decisions and tasks, each with the sentence it comes from -------------------------
     def find_tasks(self):
@@ -13817,8 +13835,9 @@ class App:
             for k in ("api_key", "proxy"):
                 if k in values:
                     forget_kept_secret(k)                   # given again (or cleared on purpose) in Setup
-            job = str(values.pop("for_profile", "") or "")
-            job = self.renamed.get(job, job)
+            job = values.pop("for_profile", None)
+            if job is not None and job not in [p["name"] for p in new["profiles"]]:
+                job = self.renamed.get(str(job), job)
             if job and new["profiles"] and job != self.cfg["profile"]:              # (6.46) typed in a window that still showed another job
                 mine = {k: values.pop(k) for k in PROFILE_KEYS if k in values and k != "about_file"}
                 old = next((p for p in new["profiles"] if p["name"] == job), None)
@@ -14305,8 +14324,9 @@ class App:
                     self.session = old
                     with old.lock:
                         own = old.own                   # it goes on with the settings of now, but the file of a meeting
-                        if old.profile == c["profile"] and c["context"].strip():    # about another job keeps its topic
-                            old.own = {}
+                        first = c["profiles"][0]["name"] if c["profiles"] else ""      # about another job keeps its topic
+                        if (old.profile or first) == c["profile"] or not str(own.get("context") or "").strip():
+                            old.was, old.own, old.profile = {"context": own.get("context") or ""}, {}, c["profile"]
                         old.resumes.append(time.time())
                         old.dirty = True
                 else:
@@ -14798,7 +14818,7 @@ class App:
         c = self.cfg
         pid, model = c["screen_provider"], c["screen_model"]
         usable = lambda x: x not in ("", "llm", "local") and bool(self.provider(x)) and \
-            bool(self.provider(x).get("api_key")) and self.provider(x).get("kind") != "live" and not self.blocked(x)
+            bool(self.provider(x).get("api_key")) and self.provider(x).get("kind") != "live" and not self.blocked(x, model if x == pid else "")
         if c["local_only"] and not any(usable(x) for x in ([pid] if pid else [p["id"] for p in c["providers"]])):
             raise APIError("Reading the screen needs an online service, and “Everything on this computer” is on "
                            "(Setup › Services).")
@@ -14824,6 +14844,8 @@ class App:
             if not model:
                 raise APIError(f"No picture-reading model was found at {self.provider(pid)['name']}. "
                                "Type one in Setup › Services › Who does what › Reading the screen.")
+        if self.blocked(pid, model):
+            raise APIError(f"{model} runs on the internet, and “Everything on this computer” is on (Setup › Services).")
         return pid, model
 
     def api_set_key(self, action="", key=""):
@@ -15358,8 +15380,9 @@ class App:
         elif action == "remove":
             rows = [x for x in rows if x["id"] != id]
         elif action == "restore" and isinstance(item, dict):    # Undo of a removal
-            if item.get("id") not in [x["id"] for x in rows]:
-                rows = sorted(rows + clean_tasks([item]), key=lambda x: x["t"])
+            same = lambda x: (x.get("kind"), x.get("t"), fold(x.get("what") or ""))
+            if same(item) not in [same(x) for x in rows]:
+                rows = sorted(clean_tasks([*rows, item]), key=lambda x: x["t"])      # (its number, or a new one when that is taken)
         else:
             return {"ok": False, "error": "unknown action"}
         items = s.set_tasks(rows)
@@ -15393,6 +15416,9 @@ class App:
                 if not cur:                                    # the settings of until now get a name of their own
                     first = next(n for n in ("General", "My first job", "Earlier settings") if n.casefold() != name.casefold() and not find(n))
                     profs.append({"name": first, "values": now})
+                    self.renamed[""] = first
+                    for x in self._sessions():
+                        x.profile = x.profile or first
                 new = {**now, **{k: "" for k in PROFILE_NEW_EMPTY}}
                 profs.append({"name": name, "values": new})
                 active = name
@@ -15410,6 +15436,8 @@ class App:
                     return {"ok": False, "error": f"There is already a job “{to}”."}
                 active = to if p is cur else active
                 self.renamed = {**{k: to if v == p["name"] else v for k, v in self.renamed.items() if k != to}, p["name"]: to}
+                for x in self._sessions():
+                    x.profile = to if x.profile == p["name"] else x.profile
                 p["name"] = to
             elif action == "delete":
                 p = find(name)
@@ -15451,7 +15479,8 @@ class App:
         here = self._own_ready
         if screen_only(c):
             pid = c["screen_provider"] or c["ans_provider"]
-            return [] if loopback_url((self.provider(pid) or {}).get("base_url")) else ["screen"]
+            return [] if loopback_url((self.provider(pid) or {}).get("base_url")) and \
+                not CLOUD_MODEL_RE.search(c["screen_model"]) else ["screen"]
         need = self.needed_tasks()
         if "stt" in need and not here("stt") and not (c["local_model"] and model_folder(c["local_model"])[0]):
             out.append("stt")

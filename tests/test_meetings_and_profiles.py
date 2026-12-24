@@ -551,3 +551,95 @@ def test_marked_words_are_not_in_the_log_and_titles_are_found(app):
 def test_cloud_models_of_a_local_service_are_not_local(app):
     assert app.CLOUD_MODEL_RE.search("gpt-oss:120b-cloud") and app.CLOUD_MODEL_RE.search("qwen3:cloud")
     assert not app.CLOUD_MODEL_RE.search("llama3:8b")
+
+
+# ---- found by the second review (of the fixes) ------------------------------------------------------------------------
+def test_a_new_job_with_an_old_name_gets_its_own_texts(app):
+    a = app.App()
+    a.api_save_config(context="first", for_profile="")
+    a.api_profile("new", "Siemens")
+    a.api_save_config(context="typed before the first job was made", for_profile="")
+    assert a.cfg["context"] == "" and a.cfg["profiles"][0]["values"]["context"] == "typed before the first job was made"
+    a.api_save_config(context="old", for_profile="Siemens")
+    a.api_profile("rename", "Siemens", "Siemens 2025")
+    a.api_profile("new", "Siemens")
+    a.api_save_config(context="new", for_profile="Siemens")
+    assert a.cfg["profile"] == "Siemens" and a.cfg["context"] == "new"
+    a.api_profile("use", "Siemens 2025")
+    assert a.cfg["context"] == "old"
+
+
+def test_every_hand_edited_version_is_kept_and_nothing_stops_the_save(app, monkeypatch):
+    s = meeting(app)
+    s.save_if_dirty()
+    told = []
+    monkeypatch.setattr(app, "save_alert", lambda level, text: told.append(text))
+    for i, name in enumerate((".edited", ".edited-2")):
+        with open(s.path, "a", encoding="utf-8") as f:
+            f.write(f"\nREMARK {i}\n")
+        s.set_summary(f"v{i}")
+        s.save_if_dirty()
+        assert f"REMARK {i}" in read(s.path + name) and name in told[-1]
+    with open(s.path, "a", encoding="utf-8") as f:
+        f.write("\nREMARK 3\n")
+    real = app.shutil.copy2
+
+    def copy2(a, b, *x):
+        if ".edited" in str(b):
+            raise PermissionError("in use")
+        return real(a, b, *x)
+    monkeypatch.setattr(app.shutil, "copy2", copy2)
+    s.set_summary("still saved")
+    s.save_if_dirty()
+    assert "still saved" in read(s.path) and not getattr(s, "save_bad", False)
+    a = app.App()
+    assert a.api_delete_meeting(os.path.basename(s.path))["ok"]
+    assert not [n for n in os.listdir(app.MEETINGS_DIR) if n.startswith(os.path.basename(s.path)[:-3])]
+
+
+def test_an_older_file_continued_the_next_morning_stays_writable(app):
+    s = app.Session(app.sanitize({}))
+    s.started = datetime.datetime(2026, 5, 1, 15, 0, 0)
+    s.path = os.path.join(app.MEETINGS_DIR, "meeting_2026-05-01_15-00-00.md")
+    s.add("them", ts(2026, 5, 1, 15, 0, 5), ts(2026, 5, 1, 15, 0, 9), "One", "en", [])
+    s.resumes = [ts(2026, 5, 2, 10, 0)]
+    s.add("them", ts(2026, 5, 2, 10, 1), ts(2026, 5, 2, 10, 1, 5), "Two", "en", [])
+    s.save_if_dirty()
+    old = read(s.path).replace("continued on 2026-05-02 at 10:00", "continued at 10:00")
+    with open(s.path, "w", encoding="utf-8") as f:
+        f.write(old)
+    o = app.Session.load_md(app.sanitize({}), s.path)
+    assert not o.readonly and o.render() == old
+
+
+def test_undo_after_the_list_was_made_again(app):
+    a = app.App()
+    s = a.last_session = meeting(app, a.cfg)
+    gone = dict(s.tasks[0])
+    a.api_tasks("remove", gone["id"])
+    s.set_tasks([{"kind": "task", "what": "Another one", "t": gone["t"] + 1, "id": gone["id"]}])
+    assert a.api_tasks("restore", item=gone)["ok"]
+    a.api_tasks("restore", item=gone)
+    assert sorted(x["what"] for x in s.tasks) == sorted(["Another one", gone["what"]]) and len({x["id"] for x in s.tasks}) == 2
+
+
+def test_a_cloud_model_never_gets_a_picture_in_local_only(app):
+    a = app.App()
+    a.cfg.update(app.sanitize({**a.cfg, "providers": [{"id": "oll", "name": "Ollama", "base_url": "http://127.0.0.1:11434/v1", "api_key": "x"}],
+                               "screen_provider": "oll", "screen_model": "qwen3-vl:235b-cloud"}))
+    a.cfg["local_only"], app.LOCAL_ONLY[0] = True, True
+    with pytest.raises(app.APIError):
+        a.vision_target()
+    a.cfg["screen_model"] = "qwen3-vl:8b"
+    assert a.vision_target() == ("oll", "qwen3-vl:8b")
+
+
+def test_the_topic_after_continue(app):
+    cfg = app.sanitize({"context": "Old topic"})
+    s = app.Session(cfg)
+    s.freeze()
+    s.was, s.own = {"context": s.own["context"]}, {}           # what Continue does for the same job
+    cfg["context"] = ""
+    assert s.val("context") == "Old topic"
+    cfg["context"], cfg["glossary"] = "New topic", "RMAN"
+    assert s.val("context") == "New topic" and s.val("glossary") == "RMAN"

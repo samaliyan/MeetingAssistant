@@ -1931,7 +1931,7 @@ function handle(m){
       if(m.running && !OVERLAY && wizOpen()) closeWizard();              // (F9 while it is open: a meeting is never hidden)
       if(S.running && !m.running && !OVERLAY) S.endShow = true;          // the meeting just ended: what to do next
       if(m.running) S.endShow = false;
-      $("#endBar").hidden = !(S.endShow && !m.running && !m.stopping && S.entries.size); if(S.running !== m.running) setTimeout(renderAnswer, 0); S.running=m.running; if(m.topic !== undefined) S.topic = m.topic; renderProfiles(true); S.stopping=m.stopping; S.monitoring=m.monitoring; S.startedAt=m.started_at; if(m.session_file) S.sessionFile=m.session_file; S.resume=m.resume||null; if(m.has_audio !== undefined) S.hasAudio = !!m.has_audio; if(m.running) stopPlay(); renderRunning(); refreshPlay(); return;
+      $("#endBar").hidden = !(S.endShow && !m.running && !m.stopping && S.entries.size); if(S.running !== m.running) setTimeout(renderAnswer, 0); S.running=m.running; if(m.topic !== undefined) S.topic = m.topic; S.stopping=m.stopping; renderProfiles(true); S.monitoring=m.monitoring; S.startedAt=m.started_at; if(m.session_file) S.sessionFile=m.session_file; S.resume=m.resume||null; if(m.has_audio !== undefined) S.hasAudio = !!m.has_audio; if(m.running) stopPlay(); renderRunning(); refreshPlay(); return;
     case "level": return onLevel(m);
     case "speaking": return onSpeaking(m);
     case "entry": return upsertEntry(m.entry);
@@ -4337,14 +4337,24 @@ function fillDrawer(force){
 
 let saveTimer = null, pendingSave = {}, saveFails = 0, inflightSave = {};
 function queueSave(obj){
+  if(S.cfg && Object.keys(obj).length){
+    const job = S.cfg.profile || "";                         // the job these fields belong to; what waits for another one goes by itself
+    if(pendingSave.for_profile !== undefined && pendingSave.for_profile !== job){ sendFor(pendingSave); pendingSave = {}; }
+    pendingSave.for_profile = job;
+  }
   Object.assign(pendingSave, obj);
-  if(S.cfg && S.cfg.profile && Object.keys(obj).length) pendingSave.for_profile = S.cfg.profile;    // (the job these fields belong to)
   clearTimeout(saveTimer);
   $("#savedState").className = "saved"; $("#savedState").textContent = "Saving…";
   saveTimer = setTimeout(saveNow, saveFails ? 3000 : 450);
 }
 /* (6.44) one save after the other, so an older one never lands last; Start waits for them (settingsReady) */
 let saveChain = Promise.resolve();
+function sendFor(body, n = 0){
+  alsoSave(saveChain.then(() => api("save_config", body)).then(r => {
+    if(r.ok || r.applied) return;
+    if(n < 5) setTimeout(() => sendFor(body, n + 1), 3000); else toast("error", `The last change for “${body.for_profile || "General"}” could not be saved.`);
+  }));
+}
 const provFlush = {};
 function saveNow(){ clearTimeout(saveTimer); return saveChain = saveChain.then(sendSave, sendSave); }
 let keyFlush = null;
@@ -4372,7 +4382,8 @@ async function sendSave(){
     }
     else {
       // keep what was typed (newer changes win) and try again, so nothing is silently lost
-      pendingSave = Object.assign({}, body, pendingSave);
+      if(pendingSave.for_profile !== undefined && pendingSave.for_profile !== body.for_profile) sendFor(body, 1);
+      else pendingSave = Object.assign({}, body, pendingSave);
       saveFails++;
       $("#savedState").className = "saved show"; $("#savedState").textContent = "Not saved yet — retrying…";
       if(saveFails === 1) toast("error", (r.error || "Could not save.") + " Retrying…");
