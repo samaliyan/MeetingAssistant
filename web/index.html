@@ -1891,7 +1891,7 @@ function newSession(m){
   S.endShow = false; $("#endBar").hidden = true;
   S.names = m.names || {}; S.myNotes = m.my_notes || ""; S.notesFull = m.notes_full || ""; S.nfState = ""; S.say = null; hideSayCard();
   clearTranscript(); S.sessionFile = m.session_file || ""; fillNotes(); S.recName = m.recording || ""; S.hasAudio = !!m.has_audio; S.summary = m.summary || ""; S.feedback = m.feedback || ""; S.fbStats = null; S.paused = false; S.notes = m.coach_notes || {};
-  replayEntries(m.entries); S.sumLines = S.fbLines = S.entries.size;
+  replayEntries(m.entries); S.sumLines = S.fbLines = S.entries.size; S.countFile = S.sessionFile;
   if((m.entries || []).length) feed.scrollTop = feed.scrollHeight;
   S.sumState = ""; $("#sumBody").innerHTML = ""; $("#sumNote").innerHTML = ""; $("#sumModal").hidden = true;
   renderTitle();
@@ -2620,7 +2620,7 @@ function upsertEntry(e, silent, batch){
   if(has){
     // Follows the conversation by itself: the panel always shows the answer to the newest question, with no click.
     // Only a line the user picked on purpose (click, arrow keys, F2 on an old line) stays until a NEWER question is answered.
-    if(wanted) S.forceId = null;                    // (once: then you may look at another answer while it is written)
+    if(wanted && e.ans_state === "done") S.forceId = null;      // (until then; looking at another answer ends it too)
     const newest = newestAnswered();
     const pinnedNow = S.pinned && cur && cur.answer && !(newest && newest.t0 > cur.t0);
     if(wanted) { S.pinned = false; S.panelId = e.id; clearQueued(); refreshChips(); }
@@ -2668,7 +2668,7 @@ function clearQueued(){ S.queued = null; $("#newQ").hidden = true; $("#newQ").pa
 function takeQueued(){
   $("#newQ").parentElement.classList.remove("q-wait");
   if(S.queued == null){ $("#newQ").hidden = true; return; }
-  const id = S.queued; S.queued = null; $("#newQ").hidden = true;
+  const id = S.queued; S.queued = null; S.forceId = null; $("#newQ").hidden = true;
   S.pinned = false; S.panelId = id; renderAnswer(); refreshChips(); updateNav();
 }
 if(!OVERLAY) document.querySelector(".answer-card .card-head h2").after($("#newQ"));   // (in the header: nothing moves)
@@ -4298,6 +4298,7 @@ function renderServices(){
   if(!S.cfg) return;
   renderProviders(); renderAssign(); renderSttMode(); renderGroq(); renderOverview(); renderLlm();
 }
+const svcKey = () => { const c = S.cfg || {}; return ["stt", "tr", "ans"].map(t => c[t + "_provider"] + "/" + c[t + "_model"]).join() + c.local_model + c.llm_model; };
 function renderOverview(){
   const c = S.cfg, T = c.tasks || {}, box = $("#svcOverview");
   const unused = ["stt", "tr", "ans"].map(t => T[t]).filter(r => r && r.used === false);   // only parts that are off need it
@@ -4306,7 +4307,7 @@ function renderOverview(){
   let h = bad.length ? `<div class="ov-head bad">${icon("alert")}Not ready yet — ${bad.length === 1 ? "one task needs" : bad.length + " tasks need"} a service<span class="sub">Groq (free) or any other service</span></div>`
     // (6.44) "Ready" only when the service really answered: a saved key can be wrong or out of reach
     : S.net && S.net.ok === false ? `<div class="ov-head bad">${icon("alert")}Not working yet<span class="sub">${esc((S.net.name || "The service") + ": " + (S.net.error || "no answer"))}</span></div>`
-    : S.net && S.net.ok === true ? `<div class="ov-head ok">${icon("check")}Ready — every part you use has a service</div>`
+    : S.net && S.net.ok === true || S.testedKey === svcKey() ? `<div class="ov-head ok">${icon("check")}Ready — every part you use has a service</div>`
     : `<div class="ov-head">${icon("info")}A service is set for every part — press Test all parts to check it</div>`;
   const one = rows.length >= 2 && rows.every(r => r.ok && !r.fallback && r.service === rows[0].service && !r.model);
   if(one){
@@ -4778,6 +4779,7 @@ $("#testAll").onclick = async () => {
   const r = await api("test_services");
   b.disabled = false; b.querySelector("span:last-child").textContent = "Test all parts";
   if(!r.ok){ box.innerHTML = ""; return toast("error", r.error || "Test failed."); }
+  S.testedKey = r.results.length && r.results.every(x => x.ok) ? svcKey() : ""; renderOverview();     // (services on this computer have no connection to show)
   box.innerHTML = r.results.map(x => `<div class="trow ${x.ok ? "ok" : "bad"}">${icon(x.ok ? "check" : "alert")}<div>
       <b>${esc(x.label)} — ${esc(x.service)}${x.model ? " · " + esc(x.model) : ""}</b>
       <span class="sub">${esc(x.ok ? x.detail || "Works." : x.error || "Failed.")}</span></div></div>`).join("");

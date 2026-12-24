@@ -10436,7 +10436,7 @@ class Engine:
 
     def _keep(self, job):
         """No service can write this sentence now: it waits for one. (A recording has its own way: it stops and says so.)"""
-        if self.file_mode:
+        if self.file_mode or job.get("say"):               # (say mode: a sentence of ten minutes ago helps nobody)
             return self._drop(job)
         return self._requeue(job, failed=False)
 
@@ -10574,13 +10574,14 @@ class Engine:
         except APIError as e:                               # Transient, and a client that cannot be made (a wrong proxy)
             self._refund(target, job.pop("qh", None))    # not answered (connection / server trouble): does not count
             age = time.time() - job.setdefault("t_first_fail", time.time())
-            if age < (120 if self.file_mode else self.HOLD_SECS) and not self.stop_event.is_set():
+            keep = 120 if self.file_mode else 25 if job.get("say") else self.HOLD_SECS
+            if age < keep and not self.stop_event.is_set():
                 # the next service of the list takes this sentence now (if there is one); this one is tried again later
                 now = time.time()
                 job.setdefault("avoid", {})[target] = now + 30
                 others = any(t != target and job["avoid"].get(t, 0) <= now and self._usable(t, job["dur"], now)
                              for t in self.stt_targets(source))       # (one that can take it now; else: the backoff)
-                job["not_before"] = time.time() + (0.2 if others else min(2 ** job["tries"], 8))
+                job["not_before"] = time.time() + (0.2 if others else min(2 ** min(job["tries"], 6), 8 if age < 120 else 30))
                 if others:
                     log(f"speech-to-text: {pid} failed ({short(e, 80)}) — this sentence goes to the next service", level="warn")
                 if job["tries"] == 0 and time.time() - getattr(self, "told_conn", 0) > 20:   # the first failure (tries is counted below)
@@ -10588,7 +10589,7 @@ class Engine:
                     self.hub.toast("warn", ("Local model problem" if pid == "local" else "Connection problem")
                                    + " — retrying, nothing is lost yet. " + short(e, 100))
                 return self._requeue(job)
-            self.hub.toast("error", f"Speech-to-text failed for {2 if self.file_mode else self.HOLD_SECS // 60} minutes: " + short(e, 140))
+            self.hub.toast("error", ("Speech-to-text failed: " if job.get("say") else f"Speech-to-text failed for {keep // 60} minutes: ") + short(e, 140))
             return self._drop(job)
 
         text = clean_transcript(res)
@@ -10925,7 +10926,7 @@ class Engine:
                         client = self.app.get_api(pid)
                         others = any(self.models.ok(f"{p}|{m}") for p, m, _ in chain if f"{p}|{m}" != key)
                         text = chat_compat(client, model, messages, max_tokens, temperature, effort, on_text,
-                                           **({"wait": 10.0} if hurry and others and pid != "llm" else {}))
+                                           **({"wait": 10.0 if pid == "groq" else 18.0} if hurry and others and pid != "llm" else {}))
                         self.app.note_request()
                         if not (text or "").strip() and len(chain) > 1:
                             blank = text                       # an empty reply (a model that only 'thought'): the next model tries
@@ -11036,7 +11037,9 @@ class Engine:
                     f"translation first words +{state['first'] - e['t_text']:.2f}s", level="debug")
         except AuthError as ex:
             self._fatal(str(ex))
-            self._publish(eid, tr_state="error")
+            if current():
+                self._publish(eid, tr_state="error")
+                self._translate_later(eid, gen)
         except Exception as ex:
             log("translate error:", short(ex))
             if current():
@@ -11756,8 +11759,8 @@ class Engine:
         now = time.time()
         with self.cv:
             fr = [q.left_fraction(now) for _m, q in self._quotas()]
-            blocked = bool(self.pending) and all(
-                not q.can_send(now, 1.0) for _m, q in self._quotas())
+            alive = [q for _m, q in self._quotas() if not q.dead]     # (a refused key is not "limit reached")
+            blocked = bool(self.pending) and bool(alive) and all(not q.can_send(now, 1.0) for q in alive)
             waiting = len(self.pending)
         return {"speech_left": int(round(100 * sum(fr) / len(fr))), "waiting": waiting,
                 "blocked": blocked, "cooling": [m.split("|")[-1].split("/")[-1] for m in self.models.cooling()]}
@@ -11812,7 +11815,11 @@ class Engine:
             self.live_pool.shutdown(wait=True)              # the last live lines are written before closing
             self.live_pool_me.shutdown(wait=True)
         with self.cv:
+            soon = time.time() + 2.5
             while (self.pending or self.busy) and time.time() < end:
+                if time.time() > soon and self.pending and not self.busy \
+                        and all(self._no_stt_left(j["source"]) for j in self.pending):
+                    break                                   # (6.44) held sentences that no service can take: Stop is not kept waiting
                 self.cv.wait(0.3)
             if patient > 0 and (self.pending or self.busy):
                 hard = time.time() + patient
@@ -12333,7 +12340,8 @@ class VoiceID:
         return rec
 
     def _overlapping(self, t0, t_end):
-        return [r for r in self.recent if min(t_end, r["t_end"]) - max(t0, r["t0"]) > 0.4 * max(0.1, r["t_end"] - r["t0"])]
+        return [r for r in self.recent if min(t_end, r["t_end"]) - max(t0, r["t0"])
+                > 0.4 * max(0.1, min(r["t_end"] - r["t0"], t_end - t0))]      # (of the shorter one: a live line may be a part of our piece)
 
     def who(self, t0, t_end, segs=(), wait=3.0):
         """The decision for a finished sentence: from its own pieces of sound, or (live services, which have other
@@ -13331,6 +13339,8 @@ class App:
                     n += 1
             eng.warned.clear()
             eng.fatal, eng.told_none = None, 0                      # (a new key: a new problem is told again)
+            for r in [r for r in eng.session.ordered() if r.get("tr_state") == "error"][-60:]:
+                eng.translate_again(r["id"])                        # what could not be translated until now
             if n:
                 log(f"Services changed: {n} service(s) or model(s) that had failed are tried again")
 

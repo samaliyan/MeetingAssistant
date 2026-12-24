@@ -701,3 +701,23 @@ def test_settings_with_half_a_character_are_saved(app):
     c = app.sanitize({"context": "hi \ud83d"})
     app.save_config(c)
     assert app.load_config()["context"].startswith("hi")
+
+
+def test_a_sentence_of_say_mode_is_not_kept_for_minutes(app, stt):
+    a, eng, replies, asked, toasts, got, job, run = stt
+    a.cfg.update(stt_provider="groq", stt_model="")
+    replies["groq"] = app.AuthError("key rejected")
+    j = dict(job(), say=True)
+    eng._process(j, eng._pick_model("them", 1.0, time.time()))
+    assert not eng.pending
+
+
+def test_stop_does_not_wait_for_sentences_nobody_can_write(app, stt):
+    a, eng, replies, asked, toasts, got, job, run = stt
+    a.cfg.update(stt_provider="groq", stt_model="", use_backup=False)
+    replies["groq"] = app.AuthError("key rejected")
+    left = run(job())
+    eng.pending = [left]
+    t = time.time()
+    eng.finish(timeout=25)
+    assert time.time() - t < 6

@@ -14,8 +14,8 @@ A strict check of the whole program by four independent reviewers, and what it f
 - Changing the mode during a meeting while a sound device is busy no longer leaves the meeting without any sound.
 
 **Answers**
-- A service that takes a question and stays silent no longer delays the answer by about 50 seconds: after 10 seconds the
-  next model answers, and the silent one rests.
+- A service that takes a question and stays silent no longer delays the answer by about 50 seconds: after 10 seconds
+  (18 for services other than Groq) the next model answers, and the silent one rests.
 - When the answer to the newest question fails, that is said right above the older answer still on screen.
 - **Answer now** (F2, Ctrl+Alt+A) shows the answer you asked for at once, not behind "New question".
 - In person: sentences end sooner (answers about half a second earlier), your own sentences are no longer taken for the
