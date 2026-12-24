@@ -4,6 +4,7 @@ import datetime
 import json
 import os
 import re
+import threading
 import time
 
 import httpx
@@ -197,7 +198,8 @@ def test_a_file_in_use_is_reported_and_the_meeting_stays_in_the_list(app, monkey
             raise PermissionError("in use")
         real(p)
     monkeypatch.setattr(app.os, "remove", remove)
-    monkeypatch.setattr(app.time, "sleep", lambda x: None)
+    pause, me = app.time.sleep, threading.get_ident()            # (only here: the background threads keep their pauses)
+    monkeypatch.setattr(app.time, "sleep", lambda x: None if threading.get_ident() == me else pause(x))
     r = a.api_delete_meeting(os.path.basename(s.path))
     assert not r["ok"] and os.path.basename(snd) in r["error"] and os.path.exists(s.path)
     monkeypatch.setattr(app.os, "remove", real)
@@ -424,7 +426,6 @@ def test_a_remark_written_with_another_program_is_not_lost(app):
 
 
 def test_local_only_waits_for_every_download(app, tmp_path, monkeypatch):
-    import threading
     a = app.App()
     local_ready(app, a, tmp_path, monkeypatch)
     for name in ("gpu-download", "voice-learn", "link-fetch", "model-download"):

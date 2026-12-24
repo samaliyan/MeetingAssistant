@@ -69,7 +69,8 @@ jobs:
           python -c "import yt_dlp" || { echo "::warning::yt-dlp does not import - left out"; python -m pip uninstall -y -q yt-dlp; }
 
       - name: Run the tests on Windows (as the release does)
-        run: python -m pytest -q tests
+        timeout-minutes: 8
+        run: python -m pytest -q -o faulthandler_timeout=90 tests
 
       - name: Install the Vulkan SDK (to build whisper.cpp for any graphics card)
         continue-on-error: true

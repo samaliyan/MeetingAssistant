@@ -47,5 +47,15 @@ def clean_data(request):
                 os.remove(p)
         shutil.rmtree(mod.MEETINGS_DIR, ignore_errors=True)
     wipe()
+    made, init = [], mod.App.__init__
+
+    def tracked(self, *a, **k):
+        made.append(self)
+        init(self, *a, **k)
+    mod.App.__init__ = tracked
     yield
+    mod.App.__init__ = init
+    for a in made:                                     # its background threads end with the test, not with the whole run
+        if hasattr(a, "closing"):
+            a.closing.set()
     wipe()
