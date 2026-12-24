@@ -67,6 +67,17 @@ def test_everything_by_default_and_unknown_parts(app):
     ("answer error: The local AI model is still loading.", "info", "still loading", "connection"),
     ("Local model failed: Vosk could not read this model folder (damaged, or not a Vosk model).", "error", "smaller model", "connection"),
     ('start failed: Traceback (most recent call last):\n  File "_client.py", line 401, in f\nKeyError: 3', "error", "Try once more", "log"),
+    ("answer error: Not enough free disk space: 900 MB needed, 100 MB free.", "info", "disk", "log"),
+    ("answer error: the model file was damaged (x) — press Download again", "info", "download", "connection"),
+    ("answer error: The program cannot read .xyz files by itself (unknown format). Install ffmpeg (then every audio works)", "info", "mp3", "log"),
+    ("answer error: The local model cannot read pictures. Choose an online service", "info", "pictures", "connection"),
+    ("answer error: Vosk cannot read folders whose path has non-English letters.", "info", "English letters", "log"),
+    ("answer error: Windows did not allow installing the NVIDIA files (in use)", "info", "in use", "log"),
+    ("answer error: Vosk could not start", "info", "smaller model", "connection"),
+    ("the meeting sound index could not be written: x", "warn", "disk", "log"),
+    ("explain error: Groq closed the answer without sending anything", "info", "service had a problem", "connection"),
+    ("start failed: Traceback (most recent call last):\n  File \"app.py\", line 9, in f\nKeyError: 'device'", "error", "Try once more", "log"),
+    ("UI error: Cannot read properties of undefined (reading 'connect')", "info", "Try once more", "log"),
     ("something nobody has seen", "error", "Try once more", "log"),
 ])
 def test_the_fix_of_a_problem(app, text, level, word, tab):

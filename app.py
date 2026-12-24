@@ -69,7 +69,7 @@ try:
 except Exception:  # missing or libsndfile problem -> plain WAV upload
     sf = None
 
-VERSION = "6.48"
+VERSION = "6.49"
 FROZEN = bool(getattr(sys, "frozen", False))          # running as MeetingAssistant.exe
 # files that ship with the program (read-only) ...
 RES_DIR = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
@@ -768,25 +768,39 @@ def log_flush():
 
 # (6.48) What to do about a problem: (pattern in the log line, advice, the page of Setup that helps). First match wins.
 FILE_FIX = "A file could not be written or read. Free some space on the disk, and check that no other program keeps the file open."
+LOCAL_FIX = "The model on this computer did not start. Choose a smaller model, or download it again."
 PROBLEM_FIXES = (
-    (r"no space left|disk (is )?full|errno 28|save failed|could not be saved|config could not be read|config damaged|config\.json was damaged", FILE_FIX, "log"),
+    (r"no space left|disk (is )?full|errno 28|free disk space|index could not be written|could not be fully deleted|save failed|could not be saved|config could not be read|config damaged|config\.json was damaged", FILE_FIX, "log"),
+    (r"not (included )?in this (program version|copy)|not in the nvidia file", "This part is missing in this copy of the program. Install the newest version.", "log"),
+    (r"windows did not allow|old folder .* is in use", "A file is still in use. Wait a minute and press the button again. If that does not help, close the program and open it again.", "log"),
+    (r"damaged and was deleted|file was damaged|press download again|did not pass the check|sent the wrong part|not a real model file|download (failed|stopped|is incomplete)|missing (after the download|on the site)|refused the download|did not match|web page instead", "The download did not finish properly. Turn on your VPN and press Download again.", "connection"),
+    (r"ffmpeg|cannot read \S+ files by itself|file not found|downloaded file was not found|nothing to download", "This file could not be read. Check that it is still there, convert it to mp3 or wav, and choose it again.", "log"),
+    (r"(model|service) (is|was) busy|busy with another", "The model on this computer is still busy. Wait a moment, then try again. If it happens often, choose a smaller model.", "connection"),
     (r"still loading", "The model on this computer is still loading. Wait a moment, then try again.", "connection"),
     (r"Everything on this computer", "“Everything on this computer” is on, so no online service is used. Choose a local model, or turn it off.", "connection"),
+    (r"picture-reading|read pictures|for reading the screen|reading the screen needs", "No service that can read pictures is ready. Choose one in Services, under Reading the screen.", "connection"),
+    (r"no model available|not set up any more|base url|without a working speech-to-text", "No service or model is ready for this work. Choose one in Services and press Test.", "connection"),
     (r"rejected the API key|invalid[_ ]api[_ ]key|incorrect api key|\b401\b", "The service does not accept the key. Copy the whole key again from the service's own page and paste it.", "connection"),
     (r"no credit left|insufficient[_ ](quota|balance)|\b402\b", "The account at this service has no credit. Add credit there, or choose another service.", "connection"),
     (r"\b429\b|rate.?limit|limit (is )?reached|request too large|tokens per minute|too many requests|resource.?exhausted", "The free limit of the service is used up for now. Wait a little, or choose another service or model.", "connection"),
     (r"\b403\b|not available in your (country|region)|unsupported.?country", "The service refuses this place or this account. Turn on your VPN or proxy, or choose another service.", "connection"),
     (r"proxy", "The proxy does not work. Check that your VPN program is running, then press Test proxy.", "connection"),
     (r"\b404\b|model.{0,120}(not (found|exist)|decommissioned|deprecated)|no such model", "This model is not offered any more. Choose another model.", "connection"),
-    (r"local (ai )?(model|engine)|whisper\.cpp|llama[._ ]cpp", "The model on this computer did not start. Choose a smaller model, or download it again.", "connection"),
+    (r"local (ai )?(model|engine)|whisper\.cpp|llama[._ ]cpp", LOCAL_FIX, "connection"),
     (r"connection is too slow", "The internet connection is too slow for live speech to text. Try a faster VPN server, or choose a model on this computer.", "connection"),
+    (r"non-english letters", "The program stands in a folder with letters this model cannot read. Move the program to a folder with only English letters.", "log"),
+    (r"vosk|tinyasr|the model was closed", LOCAL_FIX, "connection"),
+    (r"screen .*could not be|area .*could not be shown|drawing the area failed|not enough memory", "The screen could not be read. Close programs you do not need, then try again.", "log"),
     (r"microphone|speaker|audio|sound|recorder|loopback|device", "The sound device did not work. Check that it is connected, choose it again, then press Check audio devices.", "audio"),
     (r"permission denied|access is denied", FILE_FIX, "log"),
     (r"is used by another program|types a letter on your keyboard", "Another program uses this key. Choose another key.", "keys"),
     (r"timed? ?out|took too long|too long to respond|timeout|connect|network|unreachable|getaddrinfo|reset by peer|ssl|\b5\d\d\b|too slow", "The internet connection or the service did not answer. Check the internet and your VPN, then try again.", "connection"),
+    (r"live (service|speech)|did not open a live|did not accept the live|stream error|closed the answer|no answer|empty translation|no sentence|did not (return|give)|error \d{3}|http \d{3}|(?<!hide )test failed", "The service had a problem. Try again in a minute, or choose another service or model.", "connection"),
 )
 PROBLEM_FIXES = tuple((re.compile(p, re.I), text, tab) for p, text, tab in PROBLEM_FIXES)
 PROBLEM_ELSE = "Try once more. If it happens again, press Copy log and send the text for help."
+# a mistake inside the program: its words (a name of a field like 'device') say nothing about the cause
+PROBLEM_INSIDE = re.compile(r"\b(Key|Type|Attribute|Index|Name|UnboundLocal|Assertion|ZeroDivision|Recursion)Error\b|^UI error:")
 PROBLEM_LINE = re.compile(r"^(translate|answer|explain|summary|tasks|feedback|full notes|stt worker|shutdown|UI) error:|^save failed:")
 
 
@@ -795,6 +809,8 @@ def problem_fix(text, level="error"):
     if "Traceback" in text:                              # only what went wrong: file names and line numbers say nothing
         text = text.split(":", 1)[0] + ": " + ([x for x in text.split("\n") if x.strip()] or [""])[-1].strip()
     text = text[:600]
+    if PROBLEM_INSIDE.search(text):
+        return {"text": PROBLEM_ELSE, "open": "log"} if level == "error" or PROBLEM_LINE.search(text) else None
     known = next(({"text": t, "open": tab} for p, t, tab in PROBLEM_FIXES if p.search(text)), None)
     if level == "error" or PROBLEM_LINE.search(text):
         return known or {"text": PROBLEM_ELSE, "open": "log"}
