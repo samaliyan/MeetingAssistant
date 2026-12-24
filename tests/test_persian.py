@@ -26,10 +26,11 @@ def test_the_page_gets_its_persian_words_only_when_asked(app):
 
 def test_a_broken_file_leaves_the_window_english(app, tmp_path, monkeypatch):
     monkeypatch.setattr(app, "WEB_DIR", str(tmp_path))
-    assert app.persian_page(PAGE) == PAGE
+    plain = PAGE.replace('<html lang="en"', '<html lang="en" data-ui="fa"', 1)      # English, and it says what was asked (no endless reloading)
+    assert app.persian_page(PAGE) == plain
     for bad in ("{", "[]"):
         (tmp_path / "fa.json").write_text(bad, encoding="utf-8")
-        assert app.persian_page(PAGE) == PAGE
+        assert app.persian_page(PAGE) == plain
 
 
 def test_every_phrase_keeps_its_parts():

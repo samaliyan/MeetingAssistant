@@ -511,7 +511,7 @@ body.capturing .toasts{inset-inline-end:auto;inset-inline-start:8px;top:auto;bot
 body.capturing .toast{padding:4px 10px;font-size:.8rem;line-height:1.35;box-shadow:var(--shadow);align-items:center}
 body.capturing .toast .msg{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 body.capturing .toast .msg .act-btn,body.capturing .toast .msg br{display:none}
-body.capturing .toast .act-inline{display:inline-block;margin:0 0 0 8px;padding:1px 8px;border-radius:6px;border:1px solid var(--accent);background:var(--accent);color:#fff;font:inherit;font-weight:600;cursor:pointer;flex:none}
+body.capturing .toast .act-inline{display:inline-block;margin:0;margin-inline-start:8px;padding:1px 8px;border-radius:6px;border:1px solid var(--accent);background:var(--accent);color:#fff;font:inherit;font-weight:600;cursor:pointer;flex:none}
 body.modal-open .toasts{bottom:auto;top:16px;inset-inline-start:auto;inset-inline-end:16px}   /* a dialog is open: messages at the top, never on its buttons */
 body.drawer-open .toasts{inset-inline-end:calc(min(560px,100vw) + 16px)}   /* never on top of Setup */
 @media (max-width:980px){body.drawer-open .toasts{inset-inline-end:auto;inset-inline-start:16px;bottom:16px}}
@@ -557,7 +557,7 @@ textarea.input{resize:vertical;min-height:76px}
 .seg{display:inline-flex;padding:3px;background:var(--surface-3);border-radius:11px;gap:2px;flex-wrap:wrap}
 .seg button{border:0;background:transparent;padding:7px 14px;border-radius:8px;font-weight:600;font-size:.86rem;color:var(--muted)}
 .langs{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
-.lchip{display:inline-flex;align-items:center;gap:4px;padding:5px 6px 5px 11px;border-radius:999px;background:var(--surface-3);font-weight:600;font-size:.86rem}
+.lchip{display:inline-flex;align-items:center;gap:4px;padding:5px 6px;padding-inline-start:11px;border-radius:999px;background:var(--surface-3);font-weight:600;font-size:.86rem}
 .lchip button{border:0;background:transparent;color:var(--muted);width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:1rem;line-height:1}
 .lchip button:hover{background:var(--surface);color:var(--text)}
 .langs select.input{width:auto;min-width:170px;padding:6px 10px}
@@ -1089,6 +1089,10 @@ html[dir=rtl] body{font-family:var(--font-fa)}
 [dir=rtl] body.subs .entry.cont.has-tr .fa,[dir=rtl] body.subs .entry.cont.pending.has-tr .live-fa{margin-right:0;margin-left:var(--rsv)}
 [dir=rtl] body.ov #newQ{right:auto;left:8px}
 [dir=rtl] body.ov.mv #ovBox::after{content:"دکمه‌ی چپ: جابه‌جایی · دکمه‌ی راست: اندازه · دوباره همان کلید: قفل";right:auto;left:10px}
+[dir=rtl] .fa.pending,[dir=rtl] .fa.err{direction:rtl;text-align:right}
+[dir=rtl] #ansNav,[dir=rtl] input[data-key=screen_model]{direction:ltr}          /* (‹ earlier, newer ›: like the keys Ctrl+Left and Ctrl+Right) */
+[dir=rtl] #newQText{direction:ltr;text-align:start}
+[dir=rtl] .krow.changed .ktext::after{content:" · عوض شده"}
 [dir=rtl] #aSmaller,[dir=rtl] #aBigger{direction:ltr}
 [dir=rtl] .notes:not([open]) summary::after{content:"◂"}
 [dir=rtl] .entry.me{background:linear-gradient(270deg,transparent,var(--me-soft) 140%)}
@@ -1212,7 +1216,7 @@ html[dir=rtl] body{font-family:var(--font-fa)}
         <div class="sc-note" id="sayNote"></div>
       </div>
       <div class="endbar" id="endBar" hidden role="status"><b>Meeting saved.</b><span class="eb-acts"><button class="btn sm soft" data-end="summary" data-part="after"><span data-icon="list"></span>Summary</button><button class="btn sm ghost" data-end="tasks" data-part="after"><span data-icon="check"></span>Tasks</button><button class="btn sm ghost" data-end="feedback" data-part="after"><span data-icon="sparkles"></span>How did I do?</button><button class="btn sm ghost" data-end="export"><span data-icon="file"></span>Export</button></span><button class="cx-x" id="endX" aria-label="Hide">×</button></div>
-      <div class="newq" id="newQ" hidden role="button" tabindex="0"><b>New question</b><span id="newQText" dir="auto"></span><u>Show now <kbd data-k="waiting"></kbd></u></div>
+      <div class="newq" id="newQ" hidden role="button" tabindex="0"><b>New question</b><span id="newQText" data-raw></span><u>Show now <kbd data-k="waiting"></kbd></u></div>
       <button class="ansfail" id="ansFail" hidden></button>
       <div class="answer-body" id="answerBody"></div>
       <div class="nowstrip" id="nowStrip" aria-live="polite"></div>
@@ -1817,19 +1821,19 @@ html[dir=rtl] body{font-family:var(--font-fa)}
 const TOKEN = "__TOKEN__";
 const OVERLAY = /[?&]overlay=1/.test(location.search);      // the see-through answer window
 try{ if(location.search) history.replaceState(null, "", /[?&]overlay=1/.test(location.search) ? "/?overlay=1" : "/"); }catch{}      // the key is not left in the address bar
-const UI = document.documentElement.lang === "fa" ? "fa" : "en";
+const UI = document.documentElement.lang === "fa" ? "fa" : "en", UI_ASKED = document.documentElement.dataset.ui || UI;      // (asked for Persian, but its file could not be read: English)
 /* (6.47) The interface in Persian. The program is written in English; web/fa.json holds the Persian text of each phrase and is
    put into the page when Persian is chosen. Everything new on the page is looked up before it is painted. A phrase that is not in
    the file stays English. Never touched: what was said, translations, answers, notes, names (dir=auto, lang=…, .orig, data-raw). */
-const RAW = "[dir=auto],[lang]:not(html),[data-raw],.orig,.live-text,.rtl-text,pre,code,kbd,svg,style,script,textarea,.logbox,.q,.oq";
+const RAW = "[dir=auto],[lang]:not(html),[data-raw],.orig,.live-text,.rtl-text,.a-text,.a-fa p,.sr-answer,pre,code,kbd,svg,style,script,textarea,.logbox,.q,.oq";
 const T = (() => {
   if(UI !== "fa"){ const same = t => t; same.miss = new Set(); return same; }
-  let d = {}; try{ d = JSON.parse($id("uiText").textContent); }catch{}
+  const d = Object.create(null); try{ Object.assign(d, JSON.parse($id("uiText").textContent)); }catch{}      // (no "constructor" of its own)
   const norm = t => t.replace(/\s+/g, " ").trim(), word = /[A-Za-z]{2}/, pats = [], miss = new Set(), seen = new Map();
   for(const k in d) if(/\{\d\}/.test(k)){
     const order = []; let n = 0;
     const re = k.split(/(\{\d\})/).map(p => /^\{\d\}$/.test(p) ? (order.push(p[1]), "([\\s\\S]+?)") : (n += p.length, p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))).join("");
-    pats.push([n, new RegExp("^" + re + "$"), order, d[k], /^\{\d\}/.test(k) || n < 10 ? 1 : 0]);
+    pats.push([n, new RegExp("^" + re + "$"), order, d[k], /^\{\d\}/.test(k) || n < 16 ? 1 : 0, /^\{0\} /.test(k) ? "" : (k.match(/[“"']\{\d\}[”"']/g) || []).join("")]);      // (a name in quotes stays as it is)
   }
   pats.sort((a, b) => (a[4] - b[4]) || (b[0] - a[0]));      // the most exact one first; one that begins with any text at all comes last
   const keys = x => x.replace(/(?:Right )?(?:Ctrl|Alt|Shift)(?:\+[A-Za-z0-9←→↑↓,./]+)+/g, "\u2066$&\u2069");       // "Ctrl+Alt+→" stays in one piece
@@ -1838,9 +1842,9 @@ const T = (() => {
     if(d[k] !== undefined) return d[k] ? (deep ? d[k] : keys(d[k])) : null;
     if(seen.has(k)) return seen.get(k);
     let r = null;
-    for(const [, re, order, out] of pats){
+    for(const [, re, order, out, , quoted] of pats){
       const m = re.exec(k); if(!m) continue;
-      const v = {}; order.forEach((o, i) => v[o] = deep < 2 && find(m[i + 1], deep + 1) || m[i + 1]);
+      const v = {}; order.forEach((o, i) => v[o] = deep < 2 && !quoted.includes("{" + o + "}") && find(m[i + 1], deep + 1) || m[i + 1]);
       r = out.replace(/\{(\d)\}/g, (_, o) => v[o] ?? ""); break;
     }
     if(r && !deep) r = keys(r);
@@ -1855,7 +1859,7 @@ const T = (() => {
 const tx = T, LOC = UI === "fa" ? "fa-IR-u-ca-gregory-nu-latn" : "en-GB";      // (dates in the words of the window)
 /* the user's own words (a name, a topic, a file) shown among the program's: marked with a character nobody sees, so "Mark" stays Mark */
 const mine = t => UI === "fa" && t ? "\u2060" + t + "\u2060" : t;
-const bare = t => String(t).replace(/\u2060/g, "");
+const bare = t => String(t).replace(/[\u2060\u2066\u2069]/g, "");
 function $id(i){ return document.getElementById(i); }
 if(UI === "fa") (() => {
   const ATTR = ["title", "placeholder", "aria-label"], INLINE = /^(B|I|EM|STRONG|SPAN|SMALL|A|BUTTON|KBD|CODE|BR|U)$/, letters = /[A-Za-z]{2}/;
@@ -1902,16 +1906,34 @@ if(UI === "fa") (() => {
       const p = m.target; if(p.nodeType === 1 && !p.closest(RAW) && [...m.addedNodes].some(n => n.nodeType === 3 && !blank(n)) && p.childNodes.length > 1) todo.add(p);
       else m.addedNodes.forEach(n => todo.add(n));
     }
-    for(const n of todo) if(n.isConnected && !(n.nodeType === 1 && n.parentElement && n.parentElement.closest(RAW))) walk(n);
+    for(const n of todo) if(n.isConnected && !(n.nodeType === 1 && n.parentElement && n.parentElement.closest(RAW))) try{ walk(n); }catch(e){ console.warn("not translated:", e); }
     ob.takeRecords();                                        // (its own changes)
   };
   ob = new MutationObserver(run);
   const start = () => { walk(document.body); ob.observe(document.body, {subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ATTR}); };
   start();
+  // what is copied has no marks in it
+  document.addEventListener("copy", ev => {
+    const sel = getSelection(), t = sel ? String(sel) : ""; if(!/[\u2060\u2066\u2069]/.test(t) || !ev.clipboardData) return;
+    const box = document.createElement("div"); for(let i = 0; i < sel.rangeCount; i++) box.append(sel.getRangeAt(i).cloneContents());
+    ev.clipboardData.setData("text/plain", bare(t)); ev.clipboardData.setData("text/html", bare(box.innerHTML)); ev.preventDefault();
+  });
   const ask = window.confirm.bind(window); window.confirm = m => ask(T.parts(m));
 })();
 const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
+
+/* The other language was chosen: this window is loaded again - at once, or when nothing half-written is open in it. True = not now. */
+function uiBusy(){
+  return !!$("[data-editing]") || !!$(".who-edit") || !$("#toolModal").hidden
+    || $$("textarea,input").some(e => !e.dataset.key && e.id !== "myNotes" && !e.closest("#drawer") && e.offsetParent && /^(textarea|text|search)$/.test(e.type) && e.value.trim());
+}
+function uiReload(){
+  const go = () => settingsReady().finally(() => location.reload());
+  if(!uiBusy()){ go(); return false; }
+  if(!S.uiAsked){ S.uiAsked = true; toast("info", "The language of the program was changed. This window changes when you are ready.", {text: "Change now", run: go}, 600000); }
+  return true;
+}
 
 /* ---------- icons ---------- */
 const ICONS = {
@@ -2035,7 +2057,7 @@ function handle(m){
   switch(m.type){
     case "hello": S.fbBusy = false; S.scrBusy = false; return onHello(m);
     case "config":
-      if((m.config.ui_lang || "en") !== UI){ settingsReady().finally(() => location.reload()); return; }      // the other language: the page is loaded again
+      if((m.config.ui_lang || "en") !== UI_ASKED && !uiReload()) return;      // the other language: the page is loaded again
       if(S.cfg && m.config.profile !== S.cfg.profile){                   // (6.46) another job was chosen in another window: what is typed
         if(Object.keys(pendingSave).length) saveNow();                   // here goes to its own job, and the fields show the new one
         S.cfg = m.config; if(m.proxy) S.proxy = m.proxy; applyConfig(); fillDrawer(true); renderProfiles(true); renderEmpty(); return;
@@ -2904,7 +2926,7 @@ function fillEntry(el, e){
     ex.querySelector(".q").textContent = "«" + (e.explain_q || "") + "»";
     const x = ex.querySelector(".x");
     if(xs === "thinking") x.innerHTML = `<span class="spinner"></span>`;
-    else if(xs === "error" && !e.explain){ x.textContent = "Explanation failed."; x.dir = "ltr"; }
+    else if(xs === "error" && !e.explain){ x.textContent = tx("Explanation failed."); x.dir = UI === "fa" ? "rtl" : "ltr"; }
     else { x.dir = myLang().rtl ? "rtl" : "ltr"; x.lang = myLang().code; x.textContent = e.explain; }
   }
   el.classList.toggle("has-tr", hasTr(e));                  // subtitle mode shows only this translation
@@ -4725,7 +4747,7 @@ function renderCaps(card, p){
   const b = box.querySelector(".use");
   if(b) b.onclick = async () => {
     const r = await api("use_provider", {id: p.id});
-    if(r.ok){ S.cfg = r.config; renderServices(); toast("ok", `${p.name} is now used for ${all ? "everything" : stt.ok ? "speech to text" : "translation and answers"}.`); }
+    if(r.ok){ S.cfg = r.config; renderServices(); toast("ok", `${mine(p.name)} is now used for ${all ? "everything" : stt.ok ? "speech to text" : "translation and answers"}.`); }
     else toast("error", r.error || "Could not change it. Look at Setup › More › Log for the reason.");
   };
 }
@@ -4836,10 +4858,10 @@ function renderSttMode(){
     el.innerHTML = `<span class="badge-local">LOCAL · every ${lev} s</span><span><b>Local model${L.name ? " (" + esc(L.name) + ")" : ""}</b> writes the other side's words on this computer about every ${lev} s while they speak${L.state === "loading" ? " (loading…)" : ""}. ${c.live_tr_words ? `The translation is refreshed every ${c.live_tr_words} new words.` : "The translation comes after each sentence."} The final text after each sentence: <b>${esc(fin)}</b>.</span>`;
   } else if(prov && prov.kind === "live"){
     const w = c.live_tr_words;
-    el.innerHTML = `<span class="badge-live">LIVE</span><span><b>${esc(prov.name)}</b> writes the other side's words while they are spoken. ${w ? `The translation is refreshed every ${w} new words;` : "The translation comes"} ${w ? "" : "as "}the final version after each sentence.</span>`;
+    el.innerHTML = `<span class="badge-live">LIVE</span><span><b>${esc(mine(prov.name))}</b> writes the other side's words while they are spoken. ${w ? `The translation is refreshed every ${w} new words;` : "The translation comes"} ${w ? "" : "as "}the final version after each sentence.</span>`;
   } else if(c.live_preview){
     const ev = (c.preview_ms || 2000) / 1000;
-    el.innerHTML = `<span class="badge-prev">PREVIEW · every ${ev} s</span><span><b>${esc(prov ? prov.name : "Groq")}</b> has no live mode: while someone speaks, text and translation are refreshed about every ${ev} seconds; the final version comes after each sentence.</span>`;
+    el.innerHTML = `<span class="badge-prev">PREVIEW · every ${ev} s</span><span><b>${esc(prov ? mine(prov.name) : "Groq")}</b> has no live mode: while someone speaks, text and translation are refreshed about every ${ev} seconds; the final version comes after each sentence.</span>`;
   } else {
     el.innerHTML = `<span class="badge-prev">AFTER EACH SENTENCE</span><span>Text and translation appear when the speaker pauses.</span>`;
   }
@@ -4862,8 +4884,8 @@ function renderLlm(){
   let cls = "", txt;
   if(L.engine === false){ cls = "bad"; txt = `${icon("alert")}<span>The local AI engine is not in this program version. Download the latest release, or run <b>build_exe.bat</b> again if you build it yourself. <span class="m">${esc(L.engine_error || "")}</span></span>`; }
   else if(!c.llm_model){ txt = `${icon("info")}<span>No model yet. Download one below (<b>gemma3-4b</b> is a good start), or choose a .gguf file you already have.</span>`; }
-  else if(L.state === "loading"){ txt = `<span class="spinner"></span><span>Loading <b>${esc(L.name)}</b> into memory…</span>`; }
-  else if(L.state === "ready"){ cls = "ok"; txt = `${icon("check")}<span><b>${esc(L.name)}</b> is ready${L.load_secs ? ` (loaded in ${L.load_secs} s)` : ""}${L.speed ? ` · about ${L.speed} words per second` : ""}.</span>`; }
+  else if(L.state === "loading"){ txt = `<span class="spinner"></span><span>Loading <b>${esc(mine(L.name))}</b> into memory…</span>`; }
+  else if(L.state === "ready"){ cls = "ok"; txt = `${icon("check")}<span><b>${esc(mine(L.name))}</b> is ready${L.load_secs ? ` (loaded in ${L.load_secs} s)` : ""}${L.speed ? ` · about ${L.speed} words per second` : ""}.</span>`; }
   else if(L.state === "error"){ cls = "bad"; txt = `${icon("alert")}<span>${esc(L.error)}</span>`; }
   else { txt = `${icon("info")}<span><b>${esc(mine(basename(c.llm_model)))}</b> is chosen. It is loaded when a task uses it — press <b>Test on this computer</b>.</span>`; }
   st.className = "local-status " + cls; st.innerHTML = txt;
@@ -4874,7 +4896,7 @@ function renderLlm(){
   $("#llmForTr").checked = c.tr_provider === "llm"; $("#llmForAns").checked = c.ans_provider === "llm";
   $("#llmForTr").disabled = $("#llmForAns").disabled = !c.llm_model;
   const sel = $("#llmModel"), models = S.llmModels || [];
-  const opts = models.map(m => `<option value="${esc(m.path)}">${esc(m.name)} · ${m.mb} MB</option>`);
+  const opts = models.map(m => `<option value="${esc(m.path)}">${esc(mine(m.name))} · ${m.mb} MB</option>`);
   if(c.llm_model && !models.some(m => m.path === c.llm_model)) opts.unshift(`<option value="${esc(c.llm_model)}">${esc(mine(basename(c.llm_model)))}</option>`);
   const html = (c.llm_model ? "" : `<option value="">— none —</option>`) + opts.join("");
   if(sel.dataset.html !== html){ sel.innerHTML = html; sel.dataset.html = html; }
@@ -4981,8 +5003,8 @@ function renderLocal(){
   let cls = "", txt;
   if(L.engine === false){ cls = "bad"; txt = `${icon("alert")}<span>The local model engine is not in this program version. Download the latest release, or run <b>build_exe.bat</b> again if you build it yourself. <span class="m">${esc(L.engine_error || "")}</span></span>`; }
   else if(!c.local_model){ txt = `${icon("info")}<span>No model yet. Download one below (<b>small</b> is a good start), or choose one you already have.</span>`; }
-  else if(L.state === "loading"){ txt = `<span class="spinner"></span><span>Loading <b>${esc(L.name)}</b> into memory…</span>`; }
-  else if(L.state === "ready"){ cls = "ok"; txt = `${icon("check")}<span><b>${esc(L.name)}</b> is ready on the ${esc(L.device)}${L.load_secs ? ` (loaded in ${L.load_secs} s)` : ""}.${L.note && !(/Use the NVIDIA graphics card/.test(L.note) && S.gpu && S.gpu.nvidia && S.gpu.can) ? `<br><span class="m">${esc(L.note)}</span>` : ""}</span>`; }
+  else if(L.state === "loading"){ txt = `<span class="spinner"></span><span>Loading <b>${esc(mine(L.name))}</b> into memory…</span>`; }
+  else if(L.state === "ready"){ cls = "ok"; txt = `${icon("check")}<span><b>${esc(mine(L.name))}</b> is ready on the ${esc(L.device)}${L.load_secs ? ` (loaded in ${L.load_secs} s)` : ""}.${L.note && !(/Use the NVIDIA graphics card/.test(L.note) && S.gpu && S.gpu.nvidia && S.gpu.can) ? `<br><span class="m">${esc(L.note)}</span>` : ""}</span>`; }
   else if(L.state === "error"){ cls = "bad"; txt = `${icon("alert")}<span>${esc(L.error)}</span>`; }
   else { txt = `${icon("info")}<span><b>${esc(mine(basename(c.local_model)))}</b> is chosen. It is loaded when you use it — press <b>Test on this computer</b>.</span>`; }
   const curM = (S.localModels || []).find(m => m.path === c.local_model);
@@ -5013,7 +5035,7 @@ function renderLocal(){
 
   const sel = $("#localModel"), models = S.localModels || [];
   sel.innerHTML = (c.local_model ? "" : `<option value="">— no model chosen —</option>`)
-    + models.map(m => `<option value="${esc(m.path)}">${esc(m.name)} · ${m.mb >= 1000 ? (m.mb / 1000).toFixed(1) + " GB" : m.mb + " MB"} · ${esc(m.source)}</option>`).join("");
+    + models.map(m => `<option value="${esc(m.path)}">${esc(mine(m.name))} · ${m.mb >= 1000 ? (m.mb / 1000).toFixed(1) + " GB" : m.mb + " MB"} · ${esc(m.source)}</option>`).join("");
   sel.value = c.local_model || "";
   const cur = models.find(m => m.path === c.local_model);
   $("#localDelete").hidden = !(cur && cur.removable);
@@ -5182,7 +5204,7 @@ function renderAssign(){
     const sel = $(`[data-assign="${t}"]`), inp = $(`[data-model="${t}"]`), dl = $(`#dl-${t}`);
     const cur = c[t + "_provider"];
     const usable = provs.filter(p => t === "stt" || p.kind !== "live");
-    sel.innerHTML = `<option value="groq">Groq (free)</option>` + usable.map(p => `<option value="${esc(p.id)}">${esc(p.name)}${p.kind === "live" ? " — LIVE" : ""}</option>`).join("")
+    sel.innerHTML = `<option value="groq">Groq (free)</option>` + usable.map(p => `<option value="${esc(p.id)}">${esc(mine(p.name))}${p.kind === "live" ? " — LIVE" : ""}</option>`).join("")
       + (t === "stt" && (c.local_model || cur === "local") ? `<option value="local">Local model (this computer)</option>` : "")
       + (t !== "stt" && (c.llm_model || cur === "llm") ? `<option value="llm">Local AI model (this computer)</option>` : "");
     sel.value = cur;
@@ -5532,6 +5554,7 @@ function toolActions(list){
 }
 const rtlAttr = () => { const m = myLang(); return `dir="${m.rtl ? "rtl" : "ltr"}" lang="${m.code}"`; };
 async function copyText(t, msg){
+  if(UI === "fa") t = bare(t);
   try{ await navigator.clipboard.writeText(t); toast("ok", msg || "Copied."); }catch{ toast("error", "Could not copy."); }
 }
 $("#toolClose").onclick = closeTool;
@@ -5643,7 +5666,7 @@ function ovScreen(m){                                    // no meeting: the see-
   const el = $("#ovScreen"), ab = $("#answerBody"); if(!el) return;
   if(m.state === "cancelled" || m.meeting || m.state === "meeting"){ if(S.ovScreenUntil) S.ovScreenUntil = 1; return; }   // (in a meeting it is an answer)
   const txt = m.text ? mdLite(m.text, true) : `<p class="help">${esc(m.state === "done" ? "Nothing was read from the screen." : m.state === "error" ? (m.note || "The screen could not be read.") : (m.note || "Reading the screen…"))}</p>`;
-  el.hidden = false; ab.style.display = "none"; if(m.text) el.setAttribute("dir", lineDir(m.text) || "auto"); else el.removeAttribute("dir"); el.innerHTML = txt;
+  el.hidden = false; ab.style.display = "none"; if(m.text) el.setAttribute("dir", lineDir(m.text) || "auto"); else el.removeAttribute("dir"); el.toggleAttribute("data-raw", !!m.text); el.innerHTML = txt;
   S.ovScreenUntil = Date.now() + (["done"].includes(m.state) ? 120000 : m.state === "error" ? 15000 : 60000);
 }
 function onScreen(m){
@@ -5871,9 +5894,9 @@ function statTiles(st){
   if(st.answers) tiles.push([st.long_pauses + " / " + st.answers, "slow replies (over 6 s)"]);
   if(!tiles.length) return "";
   const fl = Object.entries(st.filler_list || {}).slice(0, 6).map(([w, n]) => `“${w}” ×${n}`).join(" · ");
-  const more = (fl ? `<div class="stat-list" dir="ltr">Filler words: ${esc(fl)}${st.fillers_per_min != null ? esc(` — ${st.fillers_per_min} per minute of speaking`) : ""}</div>` : "")
-    + (st.pace ? `<div class="stat-list" dir="ltr">${esc(st.pace === "slow" ? "Pace: slower than usual (about 110–170 words per minute is easy to follow)." : st.pace === "fast" ? "Pace: fast — slow down a little and pause between points (about 110–170 words per minute is easy to follow)." : "Pace: easy to follow (110–170 words per minute).")}</div>` : "");
-  return `<div class="stat-tiles" dir="ltr">${tiles.map(t => `<div class="stat-tile"><b>${esc(t[0])}</b><span>${esc(t[1])}</span></div>`).join("")}</div>${more}<div class="help" dir="ltr" style="margin:-4px 0 8px">*Speech-to-text often leaves out “um” and “uh”, so this is a minimum.</div>`;
+  const more = (fl ? `<div class="stat-list" dir="${UI === "fa" ? "rtl" : "ltr"}">Filler words: ${esc(fl)}${st.fillers_per_min != null ? esc(` — ${st.fillers_per_min} per minute of speaking`) : ""}</div>` : "")
+    + (st.pace ? `<div class="stat-list" dir="${UI === "fa" ? "rtl" : "ltr"}">${esc(st.pace === "slow" ? "Pace: slower than usual (about 110–170 words per minute is easy to follow)." : st.pace === "fast" ? "Pace: fast — slow down a little and pause between points (about 110–170 words per minute is easy to follow)." : "Pace: easy to follow (110–170 words per minute).")}</div>` : "");
+  return `<div class="stat-tiles" dir="${UI === "fa" ? "rtl" : "ltr"}">${tiles.map(t => `<div class="stat-tile"><b>${esc(t[0])}</b><span>${esc(t[1])}</span></div>`).join("")}</div>${more}<div class="help" dir="${UI === "fa" ? "rtl" : "ltr"}" style="margin:-4px 0 8px">*Speech-to-text often leaves out “um” and “uh”, so this is a minimum.</div>`;
 }
 async function openFeedback(again){
   if(!featOn("after")) return toast("info", FEATS.find(f => f[0] === "after")[1] + " is turned off. Turn it on in Setup › More › Features.");
@@ -6299,7 +6322,7 @@ function showTasks(){
       if(action === "remove"){ if(S.tkWait) return; S.tkWait = true; }      // (a double click never reaches the next row)
       const r = await api("tasks", {action, id, done, session_file: file}); if(action === "remove") setTimeout(() => S.tkWait = false, 350);
       if(!r.ok){ toast("warn", r.error || "It failed."); showTasks(); }
-      else if(action === "remove") toast("ok", `Removed: ${x.what.slice(0, 60)}`, {text: "Undo", run: async () => { const u = await api("tasks", {action: "restore", item: x, session_file: file}); if(!u.ok) toast("warn", u.error || "It failed."); }}, 9000);
+      else if(action === "remove") toast("ok", `Removed: ${mine(x.what.slice(0, 60))}`, {text: "Undo", run: async () => { const u = await api("tasks", {action: "restore", item: x, session_file: file}); if(!u.ok) toast("warn", u.error || "It failed."); }}, 9000);
     };
     if(cb){ cb.disabled = busy; cb.onchange = () => act("done", cb.checked); }
     const rm = el.querySelector("[data-rm]"); rm.disabled = busy; rm.onclick = () => act("remove");
@@ -6483,7 +6506,7 @@ function renderScreenRow(){
   const c = S.cfg; if(!c) return;
   document.querySelectorAll(".hk-only").forEach(e => { e.hidden = c.hotkeys === "off"; });   // keys from any program off
   const sel = $("#scrProv"), provs = (c.providers || []).filter(p => p.kind !== "live");
-  const html = `<option value="">Automatic</option><option value="groq">Groq</option>` + provs.map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join("");
+  const html = `<option value="">Automatic</option><option value="groq">Groq</option>` + provs.map(p => `<option value="${esc(p.id)}">${esc(mine(p.name))}</option>`).join("");
   if(sel.dataset.filled !== html){ sel.innerHTML = html; sel.dataset.filled = html; }
   if(c.screen_provider && ![...sel.options].some(o => o.value === c.screen_provider))       // (6.44: a removed service is not "automatic")
     sel.add(new Option("Removed service — choose another", c.screen_provider));

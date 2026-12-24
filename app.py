@@ -18894,7 +18894,7 @@ def persian_page(page):
             raise ValueError("not a list of phrases")
     except (OSError, ValueError) as e:
         log("the Persian texts could not be read (the window stays English):", short(e, 120), level="warn")
-        return page
+        return page.replace('<html lang="en"', '<html lang="en" data-ui="fa"', 1)       # (what was asked: the page is not loaded again and again)
     text = json.dumps(words, ensure_ascii=False).replace("<", "\\u003c")        # (never ends the script it is in)
     return page.replace('<html lang="en"', '<html lang="fa" dir="rtl"', 1).replace(
         "\n<script>\n", '\n<script type="application/json" id="uiText">' + text + "</script>\n<script>\n", 1)
