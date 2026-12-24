@@ -11,6 +11,7 @@ def full_session(app):
     b = s.started.timestamp()
     s.add("them", b + 1, b + 2, "What is Kafka?", "en", [], translation="TRANSLATED", answer="ANSWERED",
           answer_fa="MEANING", explain="EXPLAINED", explain_q="WORD", marked=True, qhint="HINT")
+    s.add("screen", b + 3, b + 4, "SCREENROW", "en", [], answer="B", ans_state="done")
     s.summary, s.notes_full, s.my_notes, s.feedback = "SUMMED", "FULLNOTES", "PRIVATE", "REVIEWED"
     s.tasks = [{"kind": "task", "what": "TASKED", "owner": "", "due": "", "quote": "", "t": b, "who": "", "done": False}]
     s.screens = [{"t": b, "text": "SCREENED"}]
@@ -19,8 +20,8 @@ def full_session(app):
 
 
 WORDS = {"translation": ["TRANSLATED"], "answers": ["ANSWERED", "MEANING", "EXPLAINED", "WORD"], "marks": ["★"],
-         "summary": ["SUMMED", "FULLNOTES", "TASKED"], "my_notes": ["PRIVATE"], "coach": ["REVIEWED"],
-         "screens": ["SCREENED"], "about": ["SecretCorp"]}
+         "summary": ["SUMMED", "FULLNOTES", "TASKED"], "my_notes": ["PRIVATE", "FULLNOTES"], "coach": ["REVIEWED"],
+         "screens": ["SCREENED", "SCREENROW"], "about": ["SecretCorp"]}
 
 
 @pytest.mark.parametrize("part", PARTS)
@@ -52,6 +53,13 @@ def test_everything_by_default_and_unknown_parts(app):
     ("save failed: [Errno 28] No space left on device", "info", "disk", "log"),
     ("system sound failed on Speakers: unanticipated host error", "error", "sound device", "audio"),
     ("Live them: the connection is too slow — 3.0 s of audio could not be sent", "warn", "too slow", "connection"),
+    ("answer error: OpenRouter error 503: upstream meta-llama/llama-3.3-70b-instruct:free", "info", "internet", "connection"),
+    ("Groq: The model 'meta-llama/llama-4-maverick-17b-128e-instruct' does not exist", "error", "not offered", "connection"),
+    ("answer error: The service's free limit is reached. Try again in 40 s.", "info", "free limit", "connection"),
+    ("answer error: Groq took too long to respond.", "info", "did not answer", "connection"),
+    ("answer error: The local AI model is still loading.", "info", "still loading", "connection"),
+    ("Local model failed: Vosk could not read this model folder (damaged, or not a Vosk model).", "error", "smaller model", "connection"),
+    ('start failed: Traceback (most recent call last):\n  File "_client.py", line 401, in f\nKeyError: 3', "error", "Try once more", "log"),
     ("something nobody has seen", "error", "Try once more", "log"),
 ])
 def test_the_fix_of_a_problem(app, text, level, word, tab):

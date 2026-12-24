@@ -769,20 +769,21 @@ def log_flush():
 # (6.48) What to do about a problem: (pattern in the log line, advice, the page of Setup that helps). First match wins.
 FILE_FIX = "A file could not be written or read. Free some space on the disk, and check that no other program keeps the file open."
 PROBLEM_FIXES = (
-    (r"no space left|disk (is )?full|errno 28|save failed|could not be saved|config could not be read|damaged", FILE_FIX, "log"),
+    (r"no space left|disk (is )?full|errno 28|save failed|could not be saved|config could not be read|config damaged|config\.json was damaged", FILE_FIX, "log"),
+    (r"still loading", "The model on this computer is still loading. Wait a moment, then try again.", "connection"),
     (r"Everything on this computer", "“Everything on this computer” is on, so no online service is used. Choose a local model, or turn it off.", "connection"),
     (r"rejected the API key|invalid[_ ]api[_ ]key|incorrect api key|\b401\b", "The service does not accept the key. Copy the whole key again from the service's own page and paste it.", "connection"),
     (r"no credit left|insufficient[_ ](quota|balance)|\b402\b", "The account at this service has no credit. Add credit there, or choose another service.", "connection"),
-    (r"\b429\b|rate.?limit|limit reached|too many requests|resource.?exhausted", "The free limit of the service is used up for now. Wait a little, or choose another service or model.", "connection"),
+    (r"\b429\b|rate.?limit|limit (is )?reached|request too large|tokens per minute|too many requests|resource.?exhausted", "The free limit of the service is used up for now. Wait a little, or choose another service or model.", "connection"),
     (r"\b403\b|not available in your (country|region)|unsupported.?country", "The service refuses this place or this account. Turn on your VPN or proxy, or choose another service.", "connection"),
     (r"proxy", "The proxy does not work. Check that your VPN program is running, then press Test proxy.", "connection"),
-    (r"\b404\b|model.{0,40}(not (found|exist)|decommissioned|deprecated)|no such model", "This model is not offered any more. Choose another model.", "connection"),
-    (r"local (ai )?(model|engine)|whisper\.cpp|llama", "The model on this computer did not start. Choose a smaller model, or download it again.", "connection"),
+    (r"\b404\b|model.{0,120}(not (found|exist)|decommissioned|deprecated)|no such model", "This model is not offered any more. Choose another model.", "connection"),
+    (r"local (ai )?(model|engine)|whisper\.cpp|llama[._ ]cpp", "The model on this computer did not start. Choose a smaller model, or download it again.", "connection"),
     (r"connection is too slow", "The internet connection is too slow for live speech to text. Try a faster VPN server, or choose a model on this computer.", "connection"),
     (r"microphone|speaker|audio|sound|recorder|loopback|device", "The sound device did not work. Check that it is connected, choose it again, then press Check audio devices.", "audio"),
     (r"permission denied|access is denied", FILE_FIX, "log"),
     (r"is used by another program|types a letter on your keyboard", "Another program uses this key. Choose another key.", "keys"),
-    (r"timed? ?out|timeout|connect|network|unreachable|getaddrinfo|reset by peer|ssl|\b5\d\d\b|too slow", "The internet connection or the service did not answer. Check the internet and your VPN, then try again.", "connection"),
+    (r"timed? ?out|took too long|too long to respond|timeout|connect|network|unreachable|getaddrinfo|reset by peer|ssl|\b5\d\d\b|too slow", "The internet connection or the service did not answer. Check the internet and your VPN, then try again.", "connection"),
 )
 PROBLEM_FIXES = tuple((re.compile(p, re.I), text, tab) for p, text, tab in PROBLEM_FIXES)
 PROBLEM_ELSE = "Try once more. If it happens again, press Copy log and send the text for help."
@@ -791,6 +792,9 @@ PROBLEM_LINE = re.compile(r"^(translate|answer|explain|summary|tasks|feedback|fu
 
 def problem_fix(text, level="error"):
     """None when a log line is no problem the user can do something about, else {"text": advice, "open": page of Setup}."""
+    if "Traceback" in text:                              # only what went wrong: file names and line numbers say nothing
+        text = text.split(":", 1)[0] + ": " + ([x for x in text.split("\n") if x.strip()] or [""])[-1].strip()
+    text = text[:600]
     known = next(({"text": t, "open": tab} for p, t, tab in PROBLEM_FIXES if p.search(text)), None)
     if level == "error" or PROBLEM_LINE.search(text):
         return known or {"text": PROBLEM_ELSE, "open": "log"}
@@ -801,7 +805,7 @@ def log(*parts, level="info"):
     text = " ".join(str(p) for p in parts).rstrip()
     now = datetime.datetime.now()
     entry = {"t": now.strftime("%H:%M:%S"), "level": level, "text": text}
-    fix = problem_fix(text[:600], level) if level != "debug" else None
+    fix = problem_fix(text, level) if level != "debug" else None
     if fix:
         entry["fix"] = fix
     with _log_lock:
@@ -13603,12 +13607,22 @@ class ExportView:
         self.skip = set(clean_skip(skip))
         self.session, self.label, self.started = session, session.label, session.started
         self.recording = bool(getattr(session, "recording", False))
-        self.rows = [self._row(r) for r in session.ordered()]
+        self.rows = self._rows(session.ordered())
         part = lambda name, key, empty: empty if name in self.skip else getattr(session, key, None) or empty
         self.summary, self.notes_full = part("summary", "summary", ""), part("summary", "notes_full", "")
+        if self.own_notes_gone():
+            self.notes_full = ""
         self.tasks = part("summary", "tasks", [])
         self.my_notes, self.feedback = part("my_notes", "my_notes", ""), part("coach", "feedback", "")
         self.screens = part("screens", "screens", [])
+
+    def own_notes_gone(self):
+        """Full notes are written along the user's own notes and repeat them: they go together."""
+        return "my_notes" in self.skip and bool((getattr(self.session, "my_notes", "") or "").strip())
+
+    def _rows(self, rows):
+        """(a question read from the screen stands between the lines too)"""
+        return [self._row(r) for r in rows if not ("screens" in self.skip and r.get("source") == "screen")]
 
     def _row(self, r):
         r = dict(r)
@@ -13625,7 +13639,9 @@ class ExportView:
     def state(self):
         """The data file: a part that is left out has no key at all."""
         d = self.session.state()
-        d["entries"] = [self._row(r) for r in d["entries"]]
+        d["entries"] = self._rows(d["entries"])
+        if self.own_notes_gone():
+            d.pop("notes_full", None)
         for part, keys in (("summary", ("summary", "tasks", "notes_full")), ("my_notes", ("my_notes",)),
                            ("coach", ("feedback", "coach_notes", "scores")), ("screens", ("screens",)),
                            ("about", ("context", "answer_style", "glossary", "job_ad", "profile", "path"))):
@@ -15019,7 +15035,8 @@ class App:
         if fresh and glob:
             time.sleep(0.4)                              # (the key thread looks every 0.04 s: it has them by now)
         held = {a for a, _k in list(getattr(ov, "keys_held", {}).values())}
-        return {"ok": True, "on": True, "global": glob, "taken": sorted(a for a in want if a not in held)}
+        return {"ok": True, "on": True, "global": glob, "letters": sorted(a for a in want if combo_types_text(want[a])),
+                "taken": sorted(a for a in want if a not in held and not combo_types_text(want[a]))}
 
     SCREEN_WHAT = ("screen", "window", "area", "same")
 
@@ -16147,6 +16164,8 @@ class App:
         if fmt not in ("docx", "srt", "vtt", "json", "txt"):
             return {"ok": False, "error": "Unknown format."}
         skip = clean_skip(self.cfg["export_skip"] if skip is None else skip)
+        if "screens" in skip and not any(r["text"].strip() for r in rows if r.get("source") != "screen"):
+            return {"ok": False, "error": "This meeting only has what was read from the screen, and that is left out."}
         if preview:                                    # (6.48) only looked at: no file is written
             try:
                 text = export_bytes(s, fmt, skip, preview=True).decode("utf-8", "replace")
@@ -19532,7 +19551,7 @@ class Overlay:
                 u.UnregisterHotKey(None, i)
             held.clear()
         while not self.app.closing.is_set():
-            want = self.wanted_keys()
+            want, moved = self.wanted_keys(), {}
             for i, (a, combo) in list(held.items()):
                 if want.get(a) != combo:
                     u.UnregisterHotKey(None, i)
@@ -19543,14 +19562,15 @@ class Overlay:
                     continue                                       # (a key another program holds: tried again in 30 s)
                 mods, vk = combo_vk(combo)
                 if combo_types_text(combo):                      # (AltGr: that key is a letter on this keyboard)
+                    if self.trying():                            # (only a trial: nothing is changed, the page says it)
+                        continue
                     if (a, combo) not in failed:
-                        new = altgr_free_key(a, combo, self.app.cfg.get("keys") or {})
+                        new = altgr_free_key(a, combo, {**(self.app.cfg.get("keys") or {}), **moved})
                         what = KEY_INFO[a]["text"].lower()
                         if new:                                  # another key by itself, said once
                             note = (f"{combo} types a letter on your keyboard (AltGr), so “{what}” now uses {new}. "
                                     "You can change it in Setup › More › Keys.")
-                            threading.Thread(target=self.app.api_save_config, daemon=True,
-                                             kwargs={"keys": dict(self.app.cfg["keys"], **{a: new})}).start()
+                            moved[a] = new
                         else:
                             note = (f"{combo} types a letter on your keyboard (AltGr), so it is not used for “{what}” — "
                                     "the letter stays typeable. Choose another key in Setup › More › Keys (an F key).")
@@ -19572,6 +19592,9 @@ class Overlay:
                     log(note, level="warn")
                     if KEY_INFO[a]["when"] != "overlay":
                         self.app.hub.toast("warn", note)
+            if moved:                                            # (all at once: two saves would undo each other)
+                threading.Thread(target=self.app.api_save_config, daemon=True,
+                                 kwargs={"keys": dict(self.app.cfg["keys"], **moved)}).start()
             while u.PeekMessageW(ctypes.byref(msg), None, 0x312, 0x312, 1):      # WM_HOTKEY
                 a = held.get(msg.wParam, (None,))[0]
                 cmd = self.KEY_CMD.get(a)

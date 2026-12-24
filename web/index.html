@@ -625,6 +625,7 @@ body.capturing #modeSeg,body.capturing #mbLeave{display:none}
 .topbar.f3 #pauseLabel,.topbar.f3 #ovBtn .hide-sm,.topbar.f3 #setupBtn .hide-sm,.topbar.f3 #resumeBtn .hide-sm,.topbar.f3 .meter-label,.topbar.f3 .brand-text{display:none}
 .topbar.f4 #startBtn kbd,.topbar.f4 .meters{display:none} .topbar.f4{gap:6px}
 .topbar .modeseg button[aria-checked="true"] .hide-sm{display:inline}     /* (6.48) the active mode always keeps its name */
+.topbar.f6 .modeseg button[aria-checked="true"] .hide-sm{display:none}     /* (only when there is really no room) */
 .topbar.f5{padding-inline-start:8px;padding-inline-end:8px} .topbar.f5 .btn{padding-inline-start:8px;padding-inline-end:8px}
 .entry .mark{opacity:.35}
 .entry:hover .mark,.entry .mark.on{opacity:1}
@@ -2524,8 +2525,10 @@ async function keyTryAsk(){
   const n = S.keyTry, r = await api("keys_try", {on: true});
   if(n !== S.keyTry) return;
   if(!r.ok){ endKeyTry(); return toast("warn", r.error || "It failed."); }
+  const letters = (r.letters || []).map(id => S.cfg.keys[id]).filter(Boolean).map(keyShow);
   const taken = (r.taken || []).map(id => S.cfg.keys[id]).filter(Boolean).map(keyShow);
   $("#tryNote").textContent = taken.length ? `Another program holds ${mine(taken.join(", "))}, so it does not work from other programs. Choose another key for it below.`
+    : letters.length ? `${mine(letters.join(", "))} types a letter on your keyboard (AltGr), so it is not used from other programs. Choose another key for it below.`
     : r.global ? "The keys “From any program” can also be tried while another window is in front." : "Only the keys of this window can be tried now.";
 }
 function startKeyTry(){
@@ -2545,8 +2548,8 @@ document.addEventListener("keydown", ev => {
   if(!S.keyTry || S.keyCap) return;
   if(!subOpen("keys") || !$("#drawer").classList.contains("open") || S.running) return endKeyTry();     // (left: the keys work again at once)
   if(ev.key === "Escape"){ ev.preventDefault(); ev.stopImmediatePropagation(); return endKeyTry(); }
-  const combo = comboOf(ev), plain = !ev.ctrlKey && !ev.altKey && !/^F\d/.test(ev.key);
-  if(!combo || (plain && ["Tab", "Enter", " ", "ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End"].includes(ev.key))) return;
+  const combo = comboOf(ev), own = !!combo && Object.values(S.cfg.keys).includes(combo), plain = !ev.ctrlKey && !ev.altKey && !/^F\d/.test(ev.key);
+  if(!combo || (!own && plain && ["Tab", "Enter", " ", "ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End"].includes(ev.key))) return;
   ev.preventDefault(); ev.stopImmediatePropagation(); if(ev.repeat) return;
   const mineOf = sc => (S.cfg.key_actions || []).find(x => x.scope === sc && S.cfg.keys[x.id] === combo);
   const a = mineOf("window"), g = mineOf("global");
@@ -2871,7 +2874,7 @@ $("#ctxBar").addEventListener("click", ev => {
 });
 feed.addEventListener("scroll", updateCtx, {passive: true});
 window.addEventListener("resize", updateCtx);
-const HDR_STEPS = ["f1", "f2", "f3", "f4", "f5"];
+const HDR_STEPS = ["f1", "f2", "f3", "f4", "f5", "f6"];
 function headerOverflows(h){
   const hr = h.getBoundingClientRect(), right = hr.right - parseFloat(getComputedStyle(h).paddingRight) + 1, left = hr.left + parseFloat(getComputedStyle(h).paddingLeft) - 1;
   const bt = h.querySelector(".brand-text");
@@ -4384,7 +4387,7 @@ function paintSamples(){
   if(!$("#dsAns") || !S.cfg) return;
   setAnswerText($("#dsAns"), DS_ANS);
   const p = $("#dsTr"); p.hidden = S.cfg.my_language !== "fa"; p.dir = "rtl"; p.lang = "fa"; p.textContent = "آخرین پروژه‌ات را چطور برای یک همکار تازه توضیح می‌دهی؟";
-  $("#smNote").innerHTML = `Writes one real answer to a sample question with the text above, without a meeting.<div>${ansGoes("the question, the style and what you wrote about the meeting and yourself")}</div>`;
+  $("#smNote").innerHTML = `Writes one real answer to a sample question with the text above, without a meeting.<div>${ansGoes("the question, the style, the topic, the job advert, your technical words and About you (or your CV file)")}</div>`;
 }
 $("#dsLess").onclick = () => bumpAnswerSize(-2); $("#dsMore").onclick = () => bumpAnswerSize(2);
 $("#smGo").onclick = async () => {
@@ -6310,7 +6313,7 @@ function openSay(){
 /* (6.48) where a request for an answer goes, said before it is sent */
 function ansGoes(what){
   const t = ((S.cfg || {}).tasks || {}).ans || {};
-  if(!t.ok) return "No service for answers is set yet.";
+  if(!t.ok) return t.why ? `Answers are not ready: ${esc(tx(t.why))}.` : "No service for answers is set yet.";
   if(["local", "llm"].includes(S.cfg.ans_provider) && !t.fallback) return t.backup ? `It is read on this computer. If that fails, ${tx(what)} go to ${esc(mine("Groq"))}.` : "It is read on this computer: nothing is sent.";
   const by = esc(mine(t.service)) + (t.backup ? " (" + tx("or, if it fails, Groq") + ")" : "");
   return `Sent to ${by}: ${tx(what)}.`;
@@ -6324,7 +6327,7 @@ function openSearch(){
       <input class="input" id="srQ" placeholder="A word, or a question about your earlier meetings" maxlength="200" style="min-width:220px">
       <select class="input select" id="srDays" style="width:auto" aria-label="How far back">${DAYS.map(d => `<option value="${d[0]}"${d[0] === cur ? " selected" : ""}>${d[1]}</option>`).join("")}</select>
       <button class="btn primary" id="srGo">${icon("check")}Search</button></div>
-    <label class="toggle" style="margin:10px 0" data-part="answers"><input type="checkbox" id="srAsk"><span class="switch"></span><span class="tt"><b>Also answer my question from what was said</b><span>It also says on which day it was said.</span><span id="srGoes">${ansGoes("the question and up to 12 matching lines from your past meetings")}</span></span></label>
+    <label class="toggle" style="margin:10px 0" data-part="answers"><input type="checkbox" id="srAsk"><span class="switch"></span><span class="tt"><b>Also answer my question from what was said</b><span>It also says on which day it was said.</span><span id="srGoes">${ansGoes("the question and up to 12 matching parts of your past meetings (what was said, your notes, summaries and reviews)")}</span></span></label>
     <div id="srOut"></div>`;
   $("#toolNote").innerHTML = ""; toolActions([{icon: "folder", text: "Open the folder", run: () => api("open_folder").then(r => { if(!r.ok) toast("warn", r.error); })}]);
   let seq = 0;
@@ -6569,11 +6572,12 @@ function openExport(){
                  ["srt", "Subtitles (.srt)", "For a recorded video: each line with its time."],
                  ["vtt", "Web subtitles (.vtt)", "The same subtitles for web players and YouTube."],
                  ["txt", "Plain text (.txt)", "Simple text you can paste anywhere."],
-                 ["json", "Data (.json)", "Everything, for other programs."]];
+                 ["json", "Data (.json)", "The whole meeting as data, for other programs."]];
   const skip = new Set(xSkip());
   $("#toolBody").innerHTML = `<details class="more" id="xpBox"${skip.size ? " open" : ""}><summary><div class="opt-text"><b>What goes into the file</b><p id="xpWhat"></p></div><span class="chev"></span></summary>
       <div class="opt-body"><div class="xp-parts">${XPARTS.map(([k, t]) => `<label><input type="checkbox" data-xp="${k}"${skip.has(k) ? "" : " checked"}><span>${t}</span></label>`).join("")}</div>
-      <div class="help">What everybody said is always in the file. Your choice is kept for the next export. The meeting itself is not changed.</div></div></details>
+      <div class="help">What everybody said is always in the file. Your choice is kept for the next export. The meeting itself is not changed.</div>
+      <div class="help">Without “My notes” the full notes are left out too, because they are written from them. The summary may also use what you noted: look at the preview.</div></div></details>
     <div class="export-list" style="margin-top:10px">${items.map(i => `<div class="export-row"><button data-fmt="${i[0]}">${icon("file")}<span><b>${i[1]}</b><small>${i[2]}</small></span></button>${i[0] === "pdf" ? "" : `<button class="btn" data-see="${i[0]}" title="Look at the text first. No file is made.">${icon("eye")}Preview</button>`}</div>`).join("")}</div>
     <div id="xpOut"></div>
     <div class="help" style="margin-top:10px">Files are saved next to the meeting file. The summary can be copied from the Summary window.</div>`;
@@ -6586,7 +6590,7 @@ function openExport(){
     const r = await api("export", {format: fmt, skip: [...skip], preview: true});
     if(my !== seq || TM.kind !== "export" || !$("#xpOut")) return;
     if(!r.ok){ seen = ""; $("#xpOut").innerHTML = ""; return toast("error", r.error || "Could not export."); }
-    $("#xpOut").innerHTML = `<div class="label" style="margin-top:12px">Preview: ${esc(tx(items.find(i => i[0] === fmt)[1]))}</div><div class="xp-text" id="xpText" data-raw tabindex="0"></div>${r.cut ? `<div class="help">Only the beginning is shown here. The file has everything.</div>` : ""}`;
+    $("#xpOut").innerHTML = `<div class="label" style="margin-top:12px">Preview: ${esc(tx(items.find(i => i[0] === fmt)[1]))}</div><div class="xp-text" id="xpText" data-raw tabindex="0"></div>${r.cut ? `<div class="help">Only the beginning is shown here. The file has the rest too.</div>` : ""}`;
     $("#xpText").append(...r.text.split("\n").map(l => { const d = document.createElement("div"); d.dir = "auto"; d.textContent = l; return d; }));
     $("#xpOut").scrollIntoView({block: "nearest"});
   };
@@ -6609,7 +6613,7 @@ function openExport(){
 }
 function printPdf(skip = new Set(xSkip())){
   const no = k => skip.has(k);
-  const rows = [...S.entries.values()].sort((a, b) => a.t0 - b.t0).map(e => ({...e, translation: no("translation") ? "" : e.translation,
+  const rows = [...S.entries.values()].sort((a, b) => a.t0 - b.t0).filter(e => !(no("screens") && e.source === "screen")).map(e => ({...e, translation: no("translation") ? "" : e.translation,
     answer: no("answers") ? "" : e.answer, answer_fa: no("answers") ? "" : e.answer_fa, explain: no("answers") ? "" : e.explain, marked: !no("marks") && e.marked}));
   if(!rows.length) return toast("warn", "The transcript is empty.");
   const css = `body{font:13px/1.65 "Segoe UI",Tahoma,sans-serif;margin:22px;color:#111}h1{font-size:19px;margin:0 0 4px}h2{font-size:15px;margin:20px 0 6px;border-bottom:1px solid #ccc}
@@ -6619,7 +6623,7 @@ function printPdf(skip = new Set(xSkip())){
     <h1>Meeting transcript</h1><div class="t">${esc(new Date(rows[0].t0 * 1000).toLocaleString())}${S.cfg && S.cfg.context && !no("about") ? " · " + esc(S.cfg.context.split("\n")[0]) : ""}</div>
     ${S.summary && !no("summary") ? `<h2>Summary</h2><div dir="auto">${block(S.summary)}</div>` : ""}${S.feedback && !no("coach") ? `<h2>Feedback</h2><div dir="auto">${block(S.feedback)}</div>` : ""}
     ${rows.some(e => e.marked) ? `<h2>Marked moments</h2>${rows.filter(e => e.marked).map(e => `<div class="l">★ <b>${esc(bare(whoOf(e)))}</b> <span class="t">${clock(e.t0)}</span><div dir="auto">${esc(e.text)}</div></div>`).join("")}` : ""}
-    ${!no("my_notes") && S.myNotes && S.myNotes.trim() ? `<h2>My notes</h2><div dir="auto" style="white-space:pre-wrap">${esc(S.myNotes.trim())}</div>` : ""}${S.notesFull && !no("summary") ? `<h2>Full notes</h2><div dir="auto">${block(S.notesFull)}</div>` : ""}
+    ${!no("my_notes") && S.myNotes && S.myNotes.trim() ? `<h2>My notes</h2><div dir="auto" style="white-space:pre-wrap">${esc(S.myNotes.trim())}</div>` : ""}${S.notesFull && !no("summary") && !(no("my_notes") && (S.myNotes || "").trim()) ? `<h2>Full notes</h2><div dir="auto">${block(S.notesFull)}</div>` : ""}
     <h2>Transcript</h2>${rows.map(e => `<div class="l"><b>${e.marked ? "★ " : ""}${esc(bare(whoOf(e)))}</b> <span class="t">${clock(e.t0)}</span><div dir="auto">${esc(e.text)}</div>${e.translation ? `<div class="tr" dir="auto">${esc(e.translation)}</div>` : ""}${e.answer ? `<div class="a" dir="auto">${esc(e.answer)}${e.answer_fa ? `<br>${esc(e.answer_fa)}` : ""}</div>` : ""}</div>`).join("")}</body></html>`;
   const f = document.createElement("iframe");
   f.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0";

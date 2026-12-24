@@ -147,7 +147,7 @@ Then choose what it does: **Live text only**, or **All speech to text** (the sou
 
 - **Sound** goes only to the service you chose for speech to text. With a local model for all speech to text and the Groq backup off, it does not leave the computer.
 - **Text** (what is said, the topic, the job advert, About you or your CV) goes to the service that translates and answers.
-- **Past meetings** stay here, except when you turn on **Also answer my question from what was said**: then your question and up to 12 matching lines go to the service named there.
+- **Past meetings** stay here, except when you turn on **Also answer my question from what was said**: then your question and up to 12 matching parts (what was said, your notes, summaries) go to the service named there.
 - **Pictures** of the screen go to the service chosen for reading the screen, only when you ask for it.
 - **Keys, settings and meetings** stay on this computer.
 

@@ -11,7 +11,7 @@ Five small things that were still missing.
   any file is made. The choice is kept for the next export and also used for the PDF.
 - **The active mode keeps its name** in a narrow window; before, only icons were left.
 - **Past meetings say where they are sent:** next to "Also answer my question from what was said" stands the name of the
-  service that would get your question and the matching lines, before you press Search.
+  service that would get your question and the matching parts, before you press Search.
 - **The last problem and what to do about it** stand at the top of the Log, with a button to the right page of Setup.
 - **Try it without a meeting:** a sample in Setup › More › Display that follows your theme and sizes, "Try this style" for
   a real answer in the style you wrote, and "Try the keys" (Setup › More › Keys): press any key to see its name; nothing
