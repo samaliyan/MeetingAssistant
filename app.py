@@ -16123,7 +16123,7 @@ class App:
                 letters = [k for k in bad if combo_types_text(k)]
                 bad = [k for k in bad if k not in letters]
                 add("Keys from any program", "ok" if not (bad or letters) else "warn",
-                    "free" if not (bad or letters) else "; ".join(x for x in (
+                    "all keys are free" if not (bad or letters) else "; ".join(x for x in (
                         bad and "used by another program: " + ", ".join(bad),
                         letters and "type a letter on your keyboard (AltGr), not used: " + ", ".join(letters)) if x)
                     + ". Choose others in Setup › More › Keys.")
