@@ -3,6 +3,9 @@ import json
 import os
 import time
 
+import datetime
+import pytest
+
 
 # ---- settings -----------------------------------------------------------------------------
 def test_defaults_are_valid(app):
@@ -525,3 +528,324 @@ def test_a_whole_answer_counts_its_real_tokens(app):
         except Exception:
             pass
     assert text == "hello there" and seen and seen[-1].get("tokens") == 4321
+
+
+# ---- 6.44: strict audit ---------------------------------------------------------------------
+def test_no_id_is_used_twice_on_the_page(app):
+    """"Help me say" was dead: its text box had the same id as a line of the say card, and the page took the first."""
+    import collections
+    import re
+    page = open(os.path.join(app.WEB_DIR, "index.html"), encoding="utf-8").read()
+    ids = collections.Counter(re.findall(r'\bid="([A-Za-z][\w-]*)"', page))
+    twice = [k for k, n in ids.items() if n > 1 and k not in ("bigStart", "openFolder", "voskFix")]     # (one of several versions of one box)
+    assert not twice, twice
+
+
+def test_a_service_that_does_not_reply_is_not_asked_twice(app, monkeypatch):
+    a = app.App()
+    eng = a.tool_engine()
+    asked = []
+
+    def chat(client, model, messages, max_tokens, temperature, effort, on_text, wait=None):
+        asked.append((model, wait))
+        if model == "silent":
+            raise app.SlowReply("took too long")
+        return "fine"
+    monkeypatch.setattr(app, "chat_compat", chat)
+    monkeypatch.setattr(a, "get_api", lambda pid=None: object())
+    chain = [("groq", "silent", None), ("groq", "good", None)]
+    assert eng.run_chat(chain, [], 10, 0.2, lambda t: None, hurry=True) == "fine"
+    assert asked == [("silent", 10.0), ("good", 10.0)] or asked == [("silent", 10.0), ("good", None)]
+    asked.clear()
+    assert eng.run_chat(chain, [], 10, 0.2, lambda t: None, hurry=True) == "fine"      # it rests: the next question is quick
+    assert [m for m, _ in asked] == ["good"]
+    asked.clear()
+    monkeypatch.setattr(app, "chat_compat", lambda *x, **k: asked.append(k.get("wait")) or "ok")
+    eng.run_chat([("groq", "only", None)], [], 10, 0.2, lambda t: None, hurry=True)
+    assert asked == [None]                                                               # nothing else: the full time
+
+
+def test_in_person_sentences_end_sooner_than_my_own(app):
+    s = app.Segmenter("me", 16000, 6, lambda *a, **k: None)
+    assert s.end_silence(5) == 1.1 and s.max_len == 20.0
+    s.set_everyone(True)
+    assert s.end_silence(2) == 0.6 and s.end_silence(5) == 0.45 and s.end_silence(9) == 0.35 and s.max_len == 12.0
+    s.set_everyone(False)
+    assert s.end_silence(5) == 1.1 and s.max_len == 20.0
+
+
+def test_my_voice_is_waited_for_when_the_live_text_comes_first(app):
+    import threading
+    a = app.App()
+    v = a.voices
+    t = time.time()
+    rec = {"t0": t, "t_end": t + 3, "who": "me", "spk": 0, "ev": threading.Event(), "emb": None}
+    rec["ev"].set()
+    threading.Timer(0.4, lambda: v.recent.append(rec)).start()
+    assert v.who(t, t + 3) == ("me", 0)
+    t0 = time.time()
+    assert v.who(t + 100, t + 103)[0] == "them" and time.time() - t0 < 1.6               # no sound at all: not for long
+
+
+@pytest.fixture
+def stt(app, monkeypatch):
+    """An engine whose speech services are fakes: replies[(service)] = a text or an error."""
+    a = app.App()
+    a.cfg.update(app.sanitize({"api_key": "gsk_" + "k" * 40, "stt_provider": "mine", "stt_model": "w", "use_backup": True,
+                               "providers": [{"id": "mine", "name": "Mine", "base_url": "http://127.0.0.1:9/v1", "api_key": "x"}]}))
+    eng = a.tool_engine()
+    replies, asked, toasts = {}, [], []
+
+    class Api:
+        def __init__(self, pid):
+            self.pid = pid
+
+        def transcribe(self, *x, **k):
+            asked.append(self.pid)
+            r = replies[self.pid]
+            if isinstance(r, Exception):
+                raise r
+            return {"text": r, "language": "en", "segments": []}
+    monkeypatch.setattr(a, "get_api", lambda pid="groq": Api(pid or "groq"))
+    monkeypatch.setattr(eng.hub, "toast", lambda level, text, **k: toasts.append(text))
+    monkeypatch.setattr(eng, "accept_text", lambda source, text, *x, **k: got.append(text))
+    got = []
+
+    def job():
+        import numpy as np
+        now = time.time()
+        return {"segs": [1], "source": "them", "audio": np.zeros(16000, np.float32), "t0": now - 1, "t_end": now, "dur": 1.0,
+                "tries": 0, "t_queued": now}
+
+    def run(j, n=8):
+        """Lets the job go through the services, without waiting for the pauses in between."""
+        eng.pending = []
+        cur = j
+        for _ in range(n):
+            t = eng._pick_model(cur["source"], cur["dur"], time.time(), cur.get("avoid"))
+            if t is None:
+                return cur
+            eng._process(cur, t)
+            if not eng.pending:
+                return None
+            cur = eng.pending.pop()
+        return cur
+    yield a, eng, replies, asked, toasts, got, job, run
+
+
+def test_a_refused_key_never_loses_the_sentence(app, stt):
+    a, eng, replies, asked, toasts, got, job, run = stt
+    a.cfg.update(stt_provider="groq", stt_model="")
+    replies["groq"] = app.AuthError("key rejected")
+    left = run(job())
+    assert left is not None and eng.dropped[0] == 0                      # it waits (before: gone at once)
+    assert any("kept" in t for t in toasts)
+    replies["groq"] = "hello there"
+    a.engine = eng                                                       # a new key is saved: the services are tried again
+    a._revive_services()
+    assert eng.fatal is None
+    assert run(left) is None and got == ["hello there"]
+
+
+def test_a_service_that_refuses_a_sentence_hands_it_to_the_backup(app, stt):
+    a, eng, replies, asked, toasts, got, job, run = stt
+    replies.update(mine=app.BadRequest("language not supported"), groq="from the backup")
+    assert run(job()) is None and got == ["from the backup"] and asked == ["mine", "mine", "groq"]
+    replies["groq"] = app.BadRequest("bad sound")
+    asked.clear()
+    assert run(job(), 12) is None and eng.dropped[0] == 1                # everybody refused it: dropped, not asked for ever
+    assert len(asked) <= 8
+
+
+def test_a_break_of_ten_minutes_keeps_the_sentences(app, stt):
+    a, eng, replies, asked, toasts, got, job, run = stt
+    replies.update(mine=app.Transient("no internet"), groq=app.Transient("no internet"))
+    j = job()
+    j["t_first_fail"] = time.time() - 600
+    left = run(j, 3)
+    assert left is not None and eng.dropped[0] == 0
+    left["t_first_fail"] = time.time() - 1000
+    assert run(left, 3) is None and eng.dropped[0] == 1
+
+
+def test_a_failed_translation_is_tried_again(app, stt, monkeypatch):
+    a, eng, *_ = stt
+    e = eng.session.add("them", time.time(), time.time() + 1, "hello", "en", [])
+    monkeypatch.setattr(eng, "TR_AGAIN", (0.1, 0.1))
+    n = []
+
+    def chat(*x, **k):
+        n.append(1)
+        if len(n) == 1:
+            raise app.Transient("away")
+        return "سلام"
+    monkeypatch.setattr(eng, "run_chat", chat)
+    monkeypatch.setattr(eng, "_submit", lambda fn, *x: fn(*x) or True)
+    eng._submit_tr(e["id"])
+    end = time.time() + 3
+    while time.time() < end and eng.session.get(e["id"])["tr_state"] != "done":
+        time.sleep(0.05)
+    assert eng.session.get(e["id"])["translation"] == "سلام"
+
+
+def test_search_reads_a_meeting_whose_topic_has_headings(app):
+    s = app.Session(app.sanitize({"context": "Job\n## Requirements\n- Oracle"}))
+    s.add("them", time.time(), time.time() + 1, "Tell me about RMAN", "en", [])
+    s.save_if_dirty()
+    rows = app.parse_meeting_md(open(s.path, encoding="utf-8").read())
+    assert any(r[0] == "line" and "RMAN" in r[3] for r in rows)
+    old = open(s.path, encoding="utf-8").read().replace("\\## ", "## ")     # a file of an earlier version
+    assert any(r[0] == "line" and "RMAN" in r[3] for r in app.parse_meeting_md(old))
+
+
+def test_settings_with_half_a_character_are_saved(app):
+    c = app.sanitize({"context": "hi \ud83d"})
+    app.save_config(c)
+    assert app.load_config()["context"].startswith("hi")
+
+
+def test_a_sentence_of_say_mode_is_not_kept_for_minutes(app, stt):
+    a, eng, replies, asked, toasts, got, job, run = stt
+    a.cfg.update(stt_provider="groq", stt_model="")
+    replies["groq"] = app.AuthError("key rejected")
+    j = dict(job(), say=True)
+    eng._process(j, eng._pick_model("them", 1.0, time.time()))
+    assert not eng.pending
+
+
+def test_stop_does_not_wait_for_sentences_nobody_can_write(app, stt):
+    a, eng, replies, asked, toasts, got, job, run = stt
+    a.cfg.update(stt_provider="groq", stt_model="", use_backup=False)
+    replies["groq"] = app.AuthError("key rejected")
+    left = run(job())
+    eng.pending = [left]
+    t = time.time()
+    eng.finish(timeout=25)
+    assert time.time() - t < 6
+
+
+def test_sound_goes_only_where_it_was_chosen(app, stt, monkeypatch):
+    a, eng, *_ = stt
+    a.cfg.update(stt_provider="local", stt_model="", use_backup=False)
+    monkeypatch.setattr(app.LOCAL, "state", "ready")
+    for who in ("me", "them"):
+        assert eng.stt_targets(who) == [("local", "")]                      # a Groq key alone sends nothing
+    monkeypatch.setattr(app.LOCAL, "state", "error")
+    assert eng.stt_targets("me") == []
+    a.cfg["use_backup"] = True
+    monkeypatch.setattr(app.LOCAL, "state", "ready")
+    assert eng.stt_targets("me")[0] == ("local", "") and eng.stt_targets("me")[1][0] == "groq"
+    a.cfg.update(stt_provider="groq", use_backup=False)
+    assert eng.stt_targets("them")[0][0] == "groq"                          # Groq itself chosen
+
+
+def test_text_goes_to_groq_only_as_the_backup_that_is_on(app, stt):
+    a, eng, *_ = stt
+    a.cfg.update(ans_provider="llm", ans_model="", llm_model="", use_backup=False)
+    assert eng.chat_targets("ans") == []
+    assert not a.task_status()["ans"]["ok"]
+    a.cfg["use_backup"] = True
+    assert eng.chat_targets("ans")[0][0] == "groq"
+
+
+def test_a_picture_never_goes_to_another_service(app, stt):
+    a, *_ = stt
+    a.cfg.update(screen_provider="gone", screen_model="x")
+    with pytest.raises(app.APIError):
+        a.vision_target(quick=True)
+
+
+def test_removing_the_screen_service_does_not_choose_another(app, stt, monkeypatch):
+    a, *_ = stt
+    a.cfg.update(screen_provider="mine", screen_model="x")
+    monkeypatch.setattr(a, "_save_and_publish", lambda *x, **k: {"ok": True})
+    a.api_remove_provider("mine")
+    a.cfg.update(app.sanitize(dict(a.cfg)))                                 # (also after a restart)
+    with pytest.raises(app.APIError):
+        a.vision_target(quick=True)
+
+
+def test_start_refuses_another_mode_than_the_window_shows(app, stt, monkeypatch):
+    a, *_ = stt
+    monkeypatch.setattr(a, "preflight", lambda: "")
+    a.cfg["work_mode"] = "meeting"
+    r = a.api_start(mode="screen")
+    assert not r["ok"] and "mode" in r["error"] and not a.running
+
+
+def test_the_continue_copy_is_tried_again_after_a_full_disk(app, monkeypatch):
+    s = app.Session(app.App().cfg)
+    real = app.os.replace
+
+    def full(*x):
+        raise OSError(28, "No space left on device")
+    monkeypatch.setattr(app.os, "replace", full)
+    s._save_state([1])
+    assert s.state_dirty
+    monkeypatch.setattr(app.os, "replace", real)
+
+
+def test_search_stops_when_the_list_is_full_and_shows_the_word(app, tmp_path):
+    long = "x " * 600 + "budget is approved"
+    for d in (1, 2, 3):
+        (tmp_path / f"meeting_2026-01-0{d}_10-00-00.md").write_text(
+            "# M\n\n" + "".join(f"**[10:00:{i:02d}] Them:** {long} {i}\n\n" for i in range(50)), encoding="utf-8")
+    now = datetime.datetime(2026, 1, 5)
+    hits, n = app.search_meetings(str(tmp_path), "budget", 0, limit=40, now=now)
+    assert n == 1 and len(hits) == 40 and hits[0]["date"].startswith("2026-01-03")
+    assert "budget" in hits[0]["text"]
+
+
+def test_settings_in_use_are_told_apart_from_settings_not_taken(app, stt, monkeypatch):
+    a, *_ = stt
+
+    def full(*x, **k):
+        raise OSError(28, "No space left on device")
+    monkeypatch.setattr(app, "save_config", full)
+    r = a.api_save_config(work_mode="screen")
+    assert not r["ok"] and r["applied"] and r["config"]["work_mode"] == "screen" == a.cfg["work_mode"]
+
+
+def test_say_mode_skips_a_local_model_without_my_language(app, stt, monkeypatch):
+    a, eng, *_ = stt
+    a.cfg.update(stt_provider="local", stt_model="", use_backup=True, my_language="fa")
+    monkeypatch.setattr(app.LOCAL, "state", "ready")
+    monkeypatch.setattr(app.LOCAL, "path", "/m/base.en")
+    monkeypatch.setattr(app.LOCAL, "free_for_final", lambda: True)
+    now = time.time()
+    assert eng._pick_model("me", 1.0, now) == ("local", "")
+    assert eng._pick_model("me", 1.0, now, say=True)[0] == "groq"
+
+
+def test_a_sentence_is_kept_when_nothing_can_write_it_now(app, stt, monkeypatch):
+    import numpy as np
+    a, eng, replies, asked, toasts, *_ = stt
+    a.cfg.update(stt_provider="local", stt_model="", use_backup=False)
+    monkeypatch.setattr(app.LOCAL, "state", "error")
+    eng.pending = []
+    now = time.time()
+    eng.on_audio("segment", "them", 7, audio=np.zeros(16000, np.float32), t0=now - 1, t_end=now, dur=1.0)
+    assert len(eng.pending) == 1 and eng.dropped[0] == 0
+    assert "Use Groq as a backup" in toasts[-1]                              # (a key is there: it is not asked for again)
+
+
+def test_groq_is_not_contacted_when_nothing_uses_it(app, stt):
+    a, *_ = stt
+    a.cfg.update(stt_provider="local", tr_provider="llm", ans_provider="llm", llm_model="m", use_backup=False)
+    assert a.used_services() == []
+    a.cfg["use_backup"] = True
+    assert a.used_services() == ["groq"]
+
+
+def test_the_search_snippet_holds_the_word_in_text_with_vowel_marks(app, tmp_path):
+    body = "\u0633\u064e\u0644\u064e\u0627\u0645\u064c " * 400 + "budget " + "z " * 600
+    (tmp_path / "meeting_2026-01-01_10-00-00.md").write_text("# M\n\n**[10:00:00] Them:** " + body + "\n", encoding="utf-8")
+    hits, _ = app.search_meetings(str(tmp_path), "budget", 0, now=datetime.datetime(2026, 1, 5))
+    assert "budget" in hits[0]["text"]
+
+
+def test_the_teaching_tip_never_covers_the_answer_in_the_overlay():
+    """The mouse goes through the overlay: a tip about selecting words is useless there and pushed the answer down."""
+    page = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "web", "index.html"), encoding="utf-8").read()
+    before = page[:page.index('"Tip: select words')]
+    assert "!OVERLAY" in before[before.rindex("!S.tipShown"):][:40]

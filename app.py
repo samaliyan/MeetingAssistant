@@ -67,7 +67,7 @@ try:
 except Exception:  # missing or libsndfile problem -> plain WAV upload
     sf = None
 
-VERSION = "6.43"
+VERSION = "6.44"
 FROZEN = bool(getattr(sys, "frozen", False))          # running as MeetingAssistant.exe
 # files that ship with the program (read-only) ...
 RES_DIR = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
@@ -158,6 +158,7 @@ PORT_FILE = os.path.join(DATA_DIR, ".port")
 LAST_MEETING = os.path.join(DATA_DIR, ".last_meeting.json")   # lets "Continue" work after a restart too
 STREAM_EVERY = 0.15              # streamed text is sent to the window at most this often (s): it looks the same, costs
 STREAM_EVERY_ANSWER = 0.1        # far less work in a long meeting (the answer a little more often: it is read live)
+_last_meeting_lock = threading.Lock()
 LAST_OWNER = [None]               # (start time, file) of the meeting kept there: an older meeting never replaces it
 BASE_URL = os.environ.get("MA_BASE_URL", "https://api.groq.com/openai/v1")
 try:
@@ -686,6 +687,11 @@ def meeting_langs(cfg):
     return [c for c in cfg.get("languages") or [] if c in LANGS] or ["en"]
 
 
+def groq_hint(cfg):
+    """What makes Groq help: a key, or (with a key) the switch that allows it as a backup."""
+    return 'turn on "Use Groq as a backup"' if cfg["api_key"] else "add a Groq key (free)"
+
+
 def fixed_lang(cfg):
     """The meeting language when only one is chosen (recognition is told it: faster, more accurate)."""
     ls = meeting_langs(cfg)
@@ -1122,7 +1128,7 @@ def sanitize(cfg):
     out["glossary"] = out["glossary"][:3000]
     out["job_ad"] = out["job_ad"][:8000]
     sp = re.sub(r"[^a-z0-9_-]", "", out["screen_provider"].lower())[:40]
-    out["screen_provider"] = sp if sp in ("", "groq", "llm") or sp in ids else ""
+    out["screen_provider"] = sp          # (6.44: also a removed one. "" = automatic would send pictures to another service)
     out["screen_model"] = out["screen_model"].strip()[:120]
     old_shift = out["hotkeys"] == "ctrl_alt_shift"             # (before 6.37: one choice for all the keys)
     out["keys"] = clean_keys(cfg.get("keys"), shift=old_shift)
@@ -1195,7 +1201,7 @@ def save_config(cfg):
         tmp = CONFIG_PATH + ".tmp"
         data = json.dumps(_secret_fields(cfg, keep_secret), ensure_ascii=False, indent=2)   # keys encrypted
         try:
-            with open(tmp, "w", encoding="utf-8") as f:
+            with open(tmp, "w", encoding="utf-8", errors="replace") as f:     # (half an emoji never blocks saving)
                 f.write(data)
                 f.flush()
                 os.fsync(f.fileno())                 # a power cut must never leave an empty settings file
@@ -1573,6 +1579,7 @@ class Segmenter:
         self.sink = sink
         self.clock = clock or time.time        # a recording file uses its own position as the clock
         self.is_me = source == "me"
+        self.everyone = False                  # (6.44) in person: this microphone hears the other person's questions too
         self.set_sensitivity(sensitivity)
         self.max_len = 20.0 if self.is_me else 9.0
         self.preview_every = 0.0          # >0: send "preview" events while someone is speaking
@@ -1607,7 +1614,16 @@ class Segmenter:
         self.t0 = 0.0
         self.seg_id = None
 
+    def set_everyone(self, on):
+        """In person the microphone is the other person as well: sentences end sooner than for "only me" (1.1 s made
+        every answer almost a second late), but later than on the computer's clean sound: pieces must stay long
+        enough to tell the voices apart."""
+        self.everyone = bool(on)
+        self.max_len = 12.0 if self.everyone else 20.0 if self.is_me else 9.0
+
     def end_silence(self, length):
+        if self.everyone:
+            return 0.6 if length < 3.5 else 0.45 if length < 8.0 else 0.35
         if self.is_me:
             return 1.1 if length < 10 else 0.6
         if length < 3.5:
@@ -2155,6 +2171,7 @@ class AudioCapture(threading.Thread):
         self.restarts = 0
         self.error_note = ""
         self.spec_final = False
+        self.everyone = False         # in person: this microphone hears everyone
 
     def set_sensitivity(self, s):
         self.sensitivity = s
@@ -2263,6 +2280,7 @@ class AudioCapture(threading.Thread):
                     self.seg.preview_every = self.preview_every
                     self.seg.preview_min = self.preview_min
                     self.seg.spec_final = self.spec_final
+                    self.seg.set_everyone(self.everyone)
                 self.started = time.time()
                 self.received = 0.0
                 stop_reader = threading.Event()
@@ -2601,6 +2619,10 @@ class Transient(APIError):
     pass
 
 
+class SlowReply(Transient):
+    """(6.44) The service took the request and then said nothing: trying the same model again only doubles the wait."""
+
+
 def network_error(e, name="Groq"):
     if isinstance(e, httpx.ProxyError):
         return Transient("Cannot connect through the proxy — is your proxy / VPN app running?")
@@ -2609,7 +2631,7 @@ def network_error(e, name="Groq"):
     if isinstance(e, httpx.ConnectError):
         return Transient(f"Cannot reach {name} — check your internet connection (or the address).")
     if isinstance(e, (httpx.ReadTimeout, httpx.WriteTimeout)):
-        return Transient(f"{name} took too long to respond.")
+        return SlowReply(f"{name} took too long to respond.")
     return Transient("Network problem: " + short(e, 120))
 
 
@@ -2759,7 +2781,7 @@ class GroqAPI:
             kw["proxy"] = proxy
         try:
             self.client = httpx.Client(**kw)
-        except ValueError:
+        except (ValueError, httpx.InvalidURL):
             raise APIError(f"The proxy address '{mask_proxy(proxy)}' is not valid. Example: http://127.0.0.1:10809")
         except ImportError as e:
             if "socks" in str(e).lower():
@@ -2894,7 +2916,7 @@ class GroqAPI:
                     return self.transcribe(audio16k, model, language, prompt, _again=True)
         raise last
 
-    def chat_stream(self, model, messages, max_tokens, temperature, effort, on_text, old_style=False):
+    def chat_stream(self, model, messages, max_tokens, temperature, effort, on_text, old_style=False, wait=25.0):
         """Streams the reply. on_text(text_so_far) may return False to stop early."""
         body = {"model": model, "messages": messages, "temperature": temperature, "stream": True}
         body["max_tokens" if old_style else "max_completion_tokens"] = max_tokens
@@ -2906,7 +2928,7 @@ class GroqAPI:
         used = [None]
         try:
             with self.client.stream("POST", "/chat/completions", json=body,
-                                    timeout=httpx.Timeout(25.0, connect=8.0)) as r:
+                                    timeout=httpx.Timeout(wait, connect=8.0)) as r:
                 if r.status_code >= 300:
                     r.read()
                     self._raise_for(r)
@@ -2974,7 +2996,7 @@ def _msg_chars(m):
     return len(str(c))
 
 
-def chat_compat(client, model, messages, max_tokens, temperature, effort, on_text):
+def chat_compat(client, model, messages, max_tokens, temperature, effort, on_text, wait=None):
     """Tries the full request first; if the service rejects it (400), retries with a
     simpler one: without thinking settings, then with the older 'max_tokens' field."""
     variants = [(effort, False), (None, False), (None, True)] if effort else [(None, False), (None, True)]
@@ -2983,7 +3005,8 @@ def chat_compat(client, model, messages, max_tokens, temperature, effort, on_tex
     last = None
     for eff, old in todo:
         try:
-            text = client.chat_stream(model, messages, max_tokens, temperature, eff, on_text, old)
+            text = client.chat_stream(model, messages, max_tokens, temperature, eff, on_text, old,
+                                      **({"wait": wait} if wait else {}))
             client.compat[model] = (no_effort or (bool(effort) and eff is None), old)
             return text
         except BadRequest as e:
@@ -5357,6 +5380,8 @@ class TinyModel:
             finally:
                 if self.closed:
                     self._free()
+        if self.closed:
+            self.free()                              # (closed in the moment between the check above and the lock's release)
         return {"text": tiny_join(words).strip(), "language": lang, "segments": tiny_segments(words, self.LEAD)}
 
     def _free(self):
@@ -6617,7 +6642,7 @@ class LocalChat:
             log("Local AI model failed:", short(e, 300), level="error")
         self._notify()
 
-    def chat_stream(self, model, messages, max_tokens, temperature, effort, on_text, old_style=False):
+    def chat_stream(self, model, messages, max_tokens, temperature, effort, on_text, old_style=False, wait=25.0):
         if self.state == "loading":
             raise LocalLoading("The local AI model is still loading.")
         if not self.run_lock.acquire(timeout=120):
@@ -8010,7 +8035,7 @@ class Session:
         else:
             out = [f"# Meeting — {self.started:%Y-%m-%d %H:%M}", ""]
         if c["context"]:
-            out += [f"**Meeting:** {c['context']}", ""]
+            out += ["**Meeting:** " + re.sub(r"(?m)^(#+ )", r"\\\1", c["context"]), ""]      # (a heading in a pasted text is text)
         if c["answer_style"]:
             out += [f"**Answer style:** {c['answer_style']}", ""]
         out += ["---", ""]
@@ -8077,9 +8102,15 @@ class Session:
         else:
             self.state_dirty = True
 
+    state_bad = False
+
     def _save_state(self, rows):
         if self.recording or not rows:
             return
+        with _last_meeting_lock:                                 # (one file for every meeting: a late review and a new meeting)
+            self._write_state()
+
+    def _write_state(self):
         me = (self.started.timestamp(), self.path)
         own = LAST_OWNER[0]
         if own and own[1] != self.path and own[0] > me[0] and own[0] < time.time() + 3600 and os.path.exists(LAST_MEETING):
@@ -8093,9 +8124,12 @@ class Session:
                 os.fsync(f.fileno())                            # on the disk before it replaces the last good copy
             os.replace(tmp, LAST_MEETING)
             LAST_OWNER[0] = me
+            self.state_bad = False
             self.state_every = 5.0 if time.time() - self.state_t < 1.0 else 20.0   # (a really slow disk: less often)
         except (OSError, TypeError, ValueError) as e:
-            log("could not keep the meeting for 'Continue':", short(e), level="debug")
+            self.state_dirty = True                             # (6.44) tried again at the next save, also when nobody speaks
+            log("could not keep the meeting for 'Continue':", short(e), level="debug" if self.state_bad else "warn")
+            self.state_bad = True
 
 
 # ----------------------------------------------------------------------------
@@ -9147,8 +9181,11 @@ def parse_meeting_md(text):
     """[(kind, time, who, text)] of a saved meeting: lines, and the summary / feedback / screen parts."""
     out, cur = [], None
     section = None
-    for ln in text.split("\n"):
-        if ln.startswith("## "):
+    lines = text.split("\n")
+    # (6.44) a pasted job description may hold "## ..." itself: headings count only after the first line of the meeting
+    first = next((i for i, ln in enumerate(lines) if _ENTRY_RE.match(ln)), 0)
+    for i, ln in enumerate(lines):
+        if ln.startswith("## ") and i >= first:
             if cur:
                 out.append(cur)
                 cur = None
@@ -9183,7 +9220,7 @@ def search_meetings(folder, query, days=90, limit=40, now=None):
     except OSError:
         return [], 0
     cutoff = now - datetime.timedelta(days=days) if days else None
-    hits, checked = [], 0
+    hits, checked, full = [], 0, 0
     for n in names[:600]:
         when = meeting_file_date(n)
         if when is None or (cutoff and when < cutoff):
@@ -9202,9 +9239,26 @@ def search_meetings(folder, query, days=90, limit=40, now=None):
             got = sum(1 for w in words if w in f)
             if got == 0:
                 continue
+            body = body.strip()
+            if len(body) > 700:                               # (6.44) the part around the word, not always the beginning
+                f, at = fold(body), 0
+                at = min((i for i in (f.find(w) for w in words) if i >= 0), default=0)
+                if len(f) != len(body):                       # (vowel marks are left out of f: count them back in)
+                    n, seen = at, 0
+                    for at, ch in enumerate(body):
+                        seen += len(fold(ch))
+                        if seen > n:
+                            break
+                body = ("…" if at > 200 else "") + body[max(0, at - 200):at + 500]
+            full += got == len(words)
             hits.append({"score": got / len(words), "all": got == len(words), "file": n,
                          "date": when.strftime("%Y-%m-%d %H:%M"), "time": tm, "who": who, "kind": kind,
-                         "text": body.strip()[:700], "_w": when.timestamp()})
+                         "text": body[:700], "_w": when.timestamp()})
+        if full >= limit:                                     # the newest meetings already fill the list
+            break
+        if len(hits) > 4000:                                  # (partial matches: only the best can still be shown)
+            hits.sort(key=lambda h: (-h["score"], -h["_w"]))
+            del hits[2000:]
     if any(h["all"] for h in hits):
         hits = [h for h in hits if h["all"]]
     else:
@@ -9451,6 +9505,7 @@ class Engine:
         self.last_text = {"me": "", "them": ""}
         self.echo_warned = False
         self.fatal = None
+        self.tr_again = {}                                  # line -> how often its failed translation was tried again
         self.ans_gen = collections.Counter()
         self.live = {}                 # source -> DeepgramLive
         self.live_dead = set()         # sources whose live service failed (tried again after a device change)
@@ -9816,7 +9871,7 @@ class Engine:
         if self.live_mode("them"):
             return {"mode": "live", "service": self.app.provider(self.cfg["stt_provider"])["name"]}
         t = self.stt_targets("them")
-        name = (self.app.provider(t[0][0]) or {}).get("name", "Groq") if t else "Groq"
+        name = (self.app.provider(t[0][0]) or {}).get("name", "Groq") if t else "no service"
         if self.local_preview_on():
             final = "the local model" if t and t[0][0] == "local" else name
             return {"mode": "local", "every": self.cfg["local_preview_ms"] / 1000,
@@ -9922,17 +9977,15 @@ class Engine:
         with self.cv:
             left = [j for j in self.live_backlog.pop(source, []) if j["t_end"] > self.live_heard.get(source, 0.0) + 1.0
                     and time.time() - j["t_end"] < 90]
-            if left and self.stt_targets(source):
+            if left:                                       # (6.44: also when nothing can take them yet: they wait)
                 for j in left:
                     j["t_queued"] = time.time()
                     self.pending.append(j)
                 self.cv.notify_all()
-            else:
-                left = []
         for j in left:
             self.hub.publish("speaking", seg=j["segs"][0], source=source, t0=j["t0"], phase="transcribing")
         if left:
-            log(f"{len(left)} sentence(s) the live service did not write are written by the backup service")
+            log(f"{len(left)} sentence(s) the live service did not write wait for another service")
         targets = self.stt_targets(source)
         if source in self.live_told and not isinstance(err, AuthError):
             pass                                            # (told once: a failed reopen is only logged)
@@ -9941,7 +9994,7 @@ class Engine:
             self.hub.toast("error", f"Live text stopped ({short(err, 120)}). Continuing with {by} for {what}.")
         else:
             self.hub.toast("error", f"Live text stopped ({short(err, 120)}). Nothing else can write {what} now: "
-                                    "add Groq (free) or a local model in Setup › Services."
+                                    f"{groq_hint(self.cfg)} or choose a local model in Setup › Services."
                                     + ("" if source in self.live_fatal else " It is tried again every minute."))
         self.live_told.add(source)
         self.hub.publish("speech_mode", **self.speech_mode())
@@ -10224,21 +10277,15 @@ class Engine:
             self.hub.publish("speaking", seg=seg_id, source=source, phase="discard")
         elif kind == "segment":
             if not self.stt_targets(source):
-                # no service can write it now (only a live service is set and it is reopening, or the key was removed):
-                # it is not left waiting for 5 minutes - it is counted as lost and the user is told once
-                self._mark_done([seg_id])
-                self.previews.pop(seg_id, None)
-                self.hub.publish("speaking", seg=seg_id, source=source, phase="discard")
-                self.dropped[0] += 1
-                self.dropped[1] += float(kw.get("dur") or 0.0)
-                log("a sentence could not be written: no speech-to-text service can take it now", level="warn")
+                # no service can write it now (a live service that is reopening, a local model in error, the key was removed):
+                # (6.44) it is kept like in every other outage, and the user is told once
+                log("a sentence waits: no speech-to-text service can take it now", level="warn")
                 reopening = ((self.app.provider(self.cfg["stt_provider"]) or {}).get("kind") == "live"
                              and source not in self.live_dead)       # (a device change: back in a second)
                 if not reopening and time.time() - getattr(self, "no_stt_told", 0.0) > 120:
                     self.no_stt_told = time.time()
-                    self.hub.toast("error", "Nothing can write what is said right now: no speech-to-text service is "
-                                            "working. Check Setup › Services (Groq is free).")
-                return
+                    self.hub.toast("error", "Nothing can write what is said right now. It is kept for 15 minutes and written when a "
+                                            f"service works again: check Setup › Services, or {groq_hint(self.cfg)}.")
             st = self.previews.get(seg_id)
             if (st and st.get("text") and st.get("by") == "local" and st.get("spec") and not st.get("busy")
                     and self.cfg["stt_provider"] == "local" and st.get("covered", 0) >= kw["dur"] - 0.3
@@ -10273,17 +10320,19 @@ class Engine:
         if prov and prov.get("kind") == "live":
             # sentences go elsewhere only if the live service fails: the local model if it is there, else Groq
             pid, model = ("local", "") if LOCAL.state in ("ready", "loading") else ("groq", "")
+        # (6.44) Groq only when it was chosen, or as the backup that is switched on. Before, with a local model chosen the
+        # microphone went to Groq first (a key was enough), and with the backup off Groq still stepped in.
+        groq_ok = bool(c["api_key"]) and (c["stt_provider"] == "groq" or c["use_backup"])
         if pid == "local":
-            if source == "me" and c["api_key"]:
-                out += [("groq", m) for m in WHISPER_MODELS["me"]]    # keeps the local model free for the other side
             if LOCAL.state in ("ready", "loading"):
                 out.append(("local", ""))
         elif pid != "groq" and model and prov:
             out.append((pid, model))
         elif pid == "groq" and model:
             out.append(("groq", model))
-        if c["api_key"] and (pid == "groq" or c["use_backup"] or not out):
-            out += [("groq", m) for m in WHISPER_MODELS[source] if ("groq", m) not in out]
+        if not groq_ok:
+            return [t for t in out if t[0] != "groq"]
+        out += [("groq", m) for m in WHISPER_MODELS[source] if ("groq", m) not in out]
         return out
 
     def _usable(self, target, dur, now):
@@ -10296,14 +10345,28 @@ class Engine:
             return q.can_send(now, dur)
         return target not in self.stt_dead and now >= self.stt_cool.get(target, 0)
 
-    def _pick_model(self, source, dur, now, avoid=None):
+    def local_lacks(self, lang):
+        """Why the local model cannot write this language ("" = it can)."""
+        m, name = LOCAL.model, lang_name(lang)
+        if isinstance(m, VoskModel) and vosk_lang(LOCAL.path or "") != lang:
+            return f"The light Vosk model does not understand {name}. Use a Whisper model"
+        if isinstance(m, TinyModel) and lang not in m.codes:
+            return f"The TinyASR model does not understand {name}. Choose a model with {name}"
+        if lang != "en" and re.search(r"\.en\b|distil", os.path.basename(LOCAL.path or "").lower()):
+            return f"The local model understands English only, not {name}. Use a multilingual Whisper model"
+        return ""
+
+    def _pick_model(self, source, dur, now, avoid=None, say=False):
         """The first usable service. `avoid`: services that just failed for this sentence - another one is taken
         first when one can be used now; otherwise the failed one is tried again."""
         later = None
         for t in self.stt_targets(source):
+            if say and t[0] == "local" and self.local_lacks(self.cfg["my_language"]):
+                continue                                  # (6.44: my language never goes to a model that does not know it)
             if self._usable(t, dur, now):
                 if avoid and avoid.get(t, 0) > now:
-                    later = later or t
+                    if avoid[t] < now + 1800:                 # (refused for good: never asked again for this sentence)
+                        later = later or t
                     continue
                 return t
         return later
@@ -10341,13 +10404,16 @@ class Engine:
             while not self.stop_event.is_set():
                 now = time.time()
                 self.pending.sort(key=lambda j: (0 if j["source"] == "them" else 1, j["t0"]))
-                stale = [j for j in self.pending if now - j.get("t_try", j["t_queued"]) > 300]
-                if stale:                                           # no service could take them for 5 minutes
+                stale = [j for j in self.pending if now - j.get("t_hold", j["t_queued"]) > (40 if j.get("say") else self._hold_secs())
+                         and now - j.get("t_try", j["t_queued"]) > (300 if self.file_mode else 0)]
+                if not self.file_mode and len(self.pending) - len(stale) > self.HOLD_MAX:
+                    stale += sorted((j for j in self.pending if j not in stale), key=lambda j: j["t0"])[:len(self.pending) - len(stale) - self.HOLD_MAX]
+                if stale:                                           # no service could take them for a long time
                     gone = {id(j) for j in stale}
                     self.pending = [j for j in self.pending if id(j) not in gone]
                     for j in stale:
                         self._drop(j)
-                    log(f"{len(stale)} sentence(s) dropped: waited or failed for 5 minutes without a working speech-to-text service",
+                    log(f"{len(stale)} sentence(s) dropped: waited {self._hold_secs() // 60} minutes without a working speech-to-text service",
                         level="error")
                     self.hub.toast("error", "No speech-to-text service is working — some sentences were not written. "
                                             "Check Setup › Services.")
@@ -10358,7 +10424,7 @@ class Engine:
                     if job["source"] == "me" and self.busy >= STT_WORKERS - 1 \
                             and not (in_person(self.cfg) and not self.file_mode):   # (in person every line is "me")
                         continue
-                    model = self._pick_model(job["source"], job["dur"], now, job.get("avoid"))
+                    model = self._pick_model(job["source"], job["dur"], now, job.get("avoid"), bool(job.get("say")))
                     if model is None:
                         continue
                     self.pending.pop(i)
@@ -10398,6 +10464,20 @@ class Engine:
             if j["source"] != job["source"] and job["t_end"] - 0.2 < j["t0"] < o["t0"] + 0.2:
                 return False
         return True
+
+    # (6.44) how long a sentence is kept while no service can write it (a VPN that is off, a rejected key). Before, it was
+    # thrown away at once, or after 2 minutes, although a new key or the connection could still save it.
+    HOLD_SECS = 900
+    HOLD_MAX = 240                                         # ... at most this many (~80 MB of sound)
+
+    def _hold_secs(self):
+        return 300 if self.file_mode else self.HOLD_SECS
+
+    def _keep(self, job):
+        """No service can write this sentence now: it waits for one. (A recording has its own way: it stops and says so.)"""
+        if self.file_mode or job.get("say"):               # (say mode: a sentence of ten minutes ago helps nobody)
+            return self._drop(job)
+        return self._requeue(job, failed=False)
 
     def _requeue(self, job, failed=True):
         job["t_try"] = time.time()                          # "no service for 5 minutes" counts from here
@@ -10496,40 +10576,59 @@ class Engine:
             job["not_before"] = time.time() + 1.0           # the model is still loading: look again in a second
             return self._requeue(job, failed=False)
         except (ModelUnavailable, AuthError) as e:
+            self._refund(target, job.pop("qh", None))
             if pid == "groq":
-                if isinstance(e, AuthError):
-                    self._fatal(str(e))
-                    return self._drop(job)
+                if isinstance(e, AuthError):                # (6.44) the key is refused: every Groq model rests, another
+                    self._fatal(str(e))                     # service takes the sentence, or it waits for a new key
+                    for t in self.stt_targets(source):
+                        if t[0] == "groq":
+                            self._q(t[1]).dead = True
                 self._q(model).dead = True
             else:
                 self.stt_dead.add(target)
                 self.warn_service(pid, f"speech-to-text with '{model}' failed — {e}")
             if self._no_stt_left(source):
-                self.hub.toast("error", "No speech-to-text service is working. Check Setup › Services.")
-                return self._drop(job)
+                if not self.file_mode and time.time() - getattr(self, "told_none", 0) > 60:
+                    self.told_none = time.time()
+                    self.hub.toast("error", "No speech-to-text service is working. Check Setup › Services: what is said is kept "
+                                            "for 15 minutes and written when one works again.")
+                elif self.file_mode:
+                    self.hub.toast("error", "No speech-to-text service is working. Check Setup › Services.")
+                return self._keep(job)
             return self._requeue(job, failed=False)
         except BadRequest as e:
             if job["tries"] < 1:
                 return self._requeue(job)
+            # (6.44) refused twice by this service: another one may well take it (before, the sentence was lost here)
+            refused = job.setdefault("refused", [])
+            refused.append(target)
+            job.setdefault("avoid", {})[target] = time.time() + 3600
+            if any(t not in refused and (t not in self.stt_dead if t[0] != "groq" else not self._q(t[1]).dead)
+                   for t in self.stt_targets(source)):
+                log(f"speech-to-text: {pid} refused a sentence ({short(e, 100)}) - it goes to the next service", level="warn")
+                job["tries"] = 0
+                return self._requeue(job, failed=False)
             self.hub.toast("error", "Speech-to-text failed: " + short(e, 160))
             return self._drop(job)
-        except Transient as e:
+        except APIError as e:                               # Transient, and a client that cannot be made (a wrong proxy)
             self._refund(target, job.pop("qh", None))    # not answered (connection / server trouble): does not count
             age = time.time() - job.setdefault("t_first_fail", time.time())
-            if age < 120 and not self.stop_event.is_set():
+            keep = 120 if self.file_mode else 25 if job.get("say") else self.HOLD_SECS
+            if age < keep and not self.stop_event.is_set():
                 # the next service of the list takes this sentence now (if there is one); this one is tried again later
                 now = time.time()
                 job.setdefault("avoid", {})[target] = now + 30
                 others = any(t != target and job["avoid"].get(t, 0) <= now and self._usable(t, job["dur"], now)
                              for t in self.stt_targets(source))       # (one that can take it now; else: the backoff)
-                job["not_before"] = time.time() + (0.2 if others else min(2 ** job["tries"], 8))
+                job["not_before"] = time.time() + (0.2 if others else min(2 ** min(job["tries"], 6), 8 if age < 120 else 30))
                 if others:
                     log(f"speech-to-text: {pid} failed ({short(e, 80)}) — this sentence goes to the next service", level="warn")
-                if job["tries"] == 0:                           # the first failure (tries is counted below)
+                if job["tries"] == 0 and time.time() - getattr(self, "told_conn", 0) > 20:   # the first failure (tries is counted below)
+                    self.told_conn = time.time()
                     self.hub.toast("warn", ("Local model problem" if pid == "local" else "Connection problem")
                                    + " — retrying, nothing is lost yet. " + short(e, 100))
                 return self._requeue(job)
-            self.hub.toast("error", "Speech-to-text failed for 2 minutes: " + short(e, 140))
+            self.hub.toast("error", ("Speech-to-text failed: " if job.get("say") else f"Speech-to-text failed for {keep // 60} minutes: ") + short(e, 140))
             return self._drop(job)
 
         text = clean_transcript(res)
@@ -10697,7 +10796,7 @@ class Engine:
 
     def _plan_more_coming(self, source):
         """The other side started (or went on) speaking: a waiting answer waits a little longer."""
-        if source != "them":
+        if source != "them" and not (in_person(self.cfg) and not self.file_mode):   # (in person every sound is "me")
             return
         with self.plan_lock:
             p = self.plan
@@ -10842,28 +10941,31 @@ class Engine:
             out.append((pid, model, effort_for(model)))
         elif pid == "groq" and model:
             out.append(("groq", model, effort_for(model)))
-        if c["api_key"] and (pid == "groq" or c["use_backup"] or not out):
+        if c["api_key"] and (pid == "groq" or c["use_backup"]):    # (6.44: never when the backup is off)
             auto = TRANSLATE_CHAIN if task == "tr" else ANSWER_CHAINS[c["answer_mode"]]
             out += [("groq", m, e) for m, e in auto if not any(o[:2] == ("groq", m) for o in out)]
             out += [("groq", m, effort_for(m)) for m in self.app.groq_extra if not any(o[:2] == ("groq", m) for o in out)]
         return out
 
-    def run_chat(self, chain, messages, max_tokens, temperature, on_text, soft=False):
-        """soft=True: a preview. It never uses up a model's rate limit for the real work (no cooldown, no retry, no wait)."""
+    def run_chat(self, chain, messages, max_tokens, temperature, on_text, soft=False, hurry=False):
+        """hurry=True: the user waits for this during the meeting. With another model ready, a silent one gets 10 s.
+        soft=True: a preview. It never uses up a model's rate limit for the real work (no cooldown, no retry, no wait)."""
         last, blank = None, None
         if soft and any(not self.models.ok(f"{p}|{m}") for p, m, _ in chain[:1]):
             raise APIError("preview skipped: the model is resting")
         for rnd in range(1 if soft else 2):
             for pid, model, effort in (chain[:1] if soft else chain):
                 key = f"{pid}|{model}"
-                if not self.models.ok(key):
+                if not self.models.ok(key) and not (len(chain) == 1 and not soft and key in self.models.dead):
                     continue
                 for attempt in range(1 if soft else 2):
                     if self.stop_event.is_set() and last is not None:
                         raise last
                     try:
                         client = self.app.get_api(pid)
-                        text = chat_compat(client, model, messages, max_tokens, temperature, effort, on_text)
+                        others = any(self.models.ok(f"{p}|{m}") for p, m, _ in chain if f"{p}|{m}" != key)
+                        text = chat_compat(client, model, messages, max_tokens, temperature, effort, on_text,
+                                           **({"wait": 10.0 if pid == "groq" else 18.0} if hurry and others and pid != "llm" else {}))
                         self.app.note_request()
                         if not (text or "").strip() and len(chain) > 1:
                             blank = text                       # an empty reply (a model that only 'thought'): the next model tries
@@ -10890,6 +10992,13 @@ class Engine:
                         if self.stop_event.wait(1.5):            # the local AI model is still loading
                             break
                         continue
+                    except SlowReply as e:                    # (6.44: it was asked twice, 25 s each, before the next one)
+                        last = e
+                        if others and not soft:
+                            self.models.cooldown(key, 30)
+                            log(f"{model} did not reply in time: another model answers", level="warn")
+                            break
+                        continue
                     except Transient as e:
                         last = e
                         continue                             # one quick retry on the same model
@@ -10899,6 +11008,11 @@ class Engine:
                     break
         if blank is not None:
             return blank
+        if last is None:
+            wait = self.models.soonest([f"{p}|{m}" for p, m, _ in chain])
+            if wait:
+                raise RateLimited("The service's free limit is reached. Try again in "
+                                  + (f"{math.ceil(wait)} s." if wait < 100 else f"about {math.ceil(wait / 60)} minutes."), retry_after=wait)
         raise last or APIError("No model available right now. Check Setup › Services.")
 
     def _publish(self, eid, **fields):
@@ -10949,7 +11063,7 @@ class Engine:
             if self.file_mode:
                 text = self.chat_patient(self.chat_targets("tr"), messages, 500, 0.2, on_text)
             else:
-                text = self.run_chat(self.chat_targets("tr"), messages, 500, 0.2, on_text)
+                text = self.run_chat(self.chat_targets("tr"), messages, 500, 0.2, on_text, hurry=True)
             if not current():
                 return
             if not text.strip():                            # (6.40) nothing came back: an error is shown, not an empty line
@@ -10962,13 +11076,46 @@ class Engine:
                     f"translation first words +{state['first'] - e['t_text']:.2f}s", level="debug")
         except AuthError as ex:
             self._fatal(str(ex))
-            self._publish(eid, tr_state="error")
+            if current():
+                self._publish(eid, tr_state="error")
+                self._translate_later(eid, gen)
         except Exception as ex:
             log("translate error:", short(ex))
             if current():
                 self._publish(eid, tr_state="error")
-                if not self.stop_event.is_set():
-                    self.hub.toast("error", "Translation failed: " + short(ex, 140))
+                again = self._translate_later(eid, gen)
+                if not self.stop_event.is_set() and time.time() - getattr(self, "told_tr", 0) > 60:
+                    self.told_tr = time.time()                 # (once a minute: a broken line fails for every sentence)
+                    self.hub.toast("error", "Translation failed: " + short(ex, 140) + (" It is tried again by itself." if again else ""))
+
+    TR_AGAIN = (10, 20, 40, 60, 90, 120)                       # seconds; about 5½ minutes in all
+
+    def _translate_later(self, eid, gen):
+        """(6.44) A failed translation is tried again: a connection that was away for a minute left every line of that
+        minute untranslated for good, in the saved file too."""
+        if self.file_mode or gen is None or self.stop_event.is_set():
+            return False
+        n = self.tr_again.get(eid, 0)
+        if n >= len(self.TR_AGAIN):
+            return False
+        self.tr_again[eid] = n + 1
+
+        def go():
+            if not self.stop_event.is_set() and self.tr_gen[eid] == gen:
+                self._submit_tr(eid)
+        tm = threading.Timer(self.TR_AGAIN[n], go)
+        tm.daemon = True
+        tm.start()
+        return True
+
+    def translate_again(self, eid):
+        """'Translation failed - try again' on a line."""
+        e = self.session.get(eid)
+        if not e or not feat(self.cfg, "translate") or e.get("tr_state") != "error":
+            return False
+        self.tr_again.pop(eid, None)
+        self._publish(eid, tr_state="pending", translation="")
+        return self._submit_tr(eid)
 
     def _answer(self, eid, force=False, question=None, _retry=0):
         e = self.session.get(eid)
@@ -11047,7 +11194,7 @@ class Engine:
             return None
 
         try:
-            text = self.run_chat(chain, messages, 1200, 0.4, on_text)
+            text = self.run_chat(chain, messages, 1200, 0.4, on_text, hurry=True)
             if not current():
                 return
             nr = re.sub(r"[\s\-]+", "_", text.strip().upper().strip("*`\"'")).startswith("NO_REPLY")
@@ -11651,8 +11798,8 @@ class Engine:
         now = time.time()
         with self.cv:
             fr = [q.left_fraction(now) for _m, q in self._quotas()]
-            blocked = bool(self.pending) and all(
-                not q.can_send(now, 1.0) for _m, q in self._quotas())
+            alive = [q for _m, q in self._quotas() if not q.dead]     # (a refused key is not "limit reached")
+            blocked = bool(self.pending) and bool(alive) and all(not q.can_send(now, 1.0) for q in alive)
             waiting = len(self.pending)
         return {"speech_left": int(round(100 * sum(fr) / len(fr))), "waiting": waiting,
                 "blocked": blocked, "cooling": [m.split("|")[-1].split("/")[-1] for m in self.models.cooling()]}
@@ -11707,7 +11854,11 @@ class Engine:
             self.live_pool.shutdown(wait=True)              # the last live lines are written before closing
             self.live_pool_me.shutdown(wait=True)
         with self.cv:
+            soon = time.time() + 2.5
             while (self.pending or self.busy) and time.time() < end:
+                if time.time() > soon and self.pending and not self.busy \
+                        and all(self._no_stt_left(j["source"]) for j in self.pending):
+                    break                                   # (6.44) held sentences that no service can take: Stop is not kept waiting
                 self.cv.wait(0.3)
             if patient > 0 and (self.pending or self.busy):
                 hard = time.time() + patient
@@ -11719,7 +11870,7 @@ class Engine:
                         seen, moved = now_, time.time()
                     elif time.time() - moved > 30:
                         break                                   # nothing moves any more: waiting longer helps nobody
-                    if self.fatal or (self.pending and not self.busy
+                    if (self.pending and not self.busy
                                       and all(self._no_stt_left(j["source"]) for j in self.pending)):
                         break                                   # no service can take them
                     if not told and on_wait:
@@ -12227,14 +12378,25 @@ class VoiceID:
         self.pool.submit(run)
         return rec
 
+    def _overlapping(self, t0, t_end):
+        return [r for r in self.recent if min(t_end, r["t_end"]) - max(t0, r["t0"])
+                > 0.4 * max(0.1, min(r["t_end"] - r["t0"], t_end - t0))]      # (of the shorter one: a live line may be a part of our piece)
+
     def who(self, t0, t_end, segs=(), wait=3.0):
         """The decision for a finished sentence: from its own pieces of sound, or (live services, which have other
         ids) from the pieces that overlap it in time."""
         with self.lock:
             recs = [self.segs[s] for s in segs if s in self.segs]
             if not recs:
-                recs = [r for r in self.recent if min(t_end, r["t_end"]) - max(t0, r["t0"]) > 0.4 * max(0.1, r["t_end"] - r["t0"])]
+                recs = self._overlapping(t0, t_end)
         end = time.time() + wait
+        # (6.44) a live service often sends the sentence before our own cutter has closed its piece of sound: without a
+        # short wait every sentence of mine was taken for the other person's, and answered
+        until = min(end, time.time() + 1.3)
+        while not recs and time.time() < until:
+            time.sleep(0.05)
+            with self.lock:
+                recs = self._overlapping(t0, t_end)
         for r in recs:
             r["ev"].wait(max(0.0, end - time.time()))
         done = [r for r in recs if r["who"]]
@@ -13158,8 +13320,8 @@ class App:
                         self.overlay.no_minimize = False
                 threading.Thread(target=reopen, daemon=True, name="overlay-keys").start()
         if failed is not None:
-            return {"ok": False, "error": "The settings are in use but could not be written to the file: "
-                                          + short(failed, 120)}
+            return {"ok": False, "applied": True, "config": self.public_config(),
+                    "error": "The settings are in use but could not be written to the file: " + short(failed, 120)}
         return {"ok": True, "config": self.public_config()}
 
     def _live_kind(self, pid):
@@ -13215,6 +13377,9 @@ class App:
                     q.dead = False
                     n += 1
             eng.warned.clear()
+            eng.fatal, eng.told_none = None, 0                      # (a new key: a new problem is told again)
+            for r in [r for r in eng.session.ordered() if r.get("tr_state") == "error"][-60:]:
+                eng.translate_again(r["id"])                        # what could not be translated until now
             if n:
                 log(f"Services changed: {n} service(s) or model(s) that had failed are tried again")
 
@@ -13291,7 +13456,7 @@ class App:
                 ok, why = False, f"choose a model for {name} (press its Test, then 'Use it for…')"
             else:
                 ok = True
-            fallback = not ok and bool(c["api_key"])        # Groq takes over automatically
+            fallback = not ok and bool(c["api_key"]) and bool(c["use_backup"])     # Groq takes over (only as the backup that is on)
             out[t] = {"label": TASKS[t], "service": "Groq" if fallback else name, "model": "" if fallback else model,
                       "ok": ok or fallback, "fallback": fallback, "why": why,
                       "backup": ok and pid != "groq" and c["use_backup"] and bool(c["api_key"])}
@@ -13302,8 +13467,12 @@ class App:
         at_start: only parts that work DURING the meeting decide whether it can start (prep, the review and full
         notes are pressed later and say themselves when no service is set)."""
         c = self.cfg
-        if screen_only(c) and not for_file:
-            return ("ans",)                            # (6.42: nothing is heard or translated - only pictures are read)
+        if screen_only(c) and not for_file:            # (6.42: nothing is heard or translated - only pictures are read)
+            try:
+                self.vision_target(quick=True)         # (6.44) the service that reads pictures counts, not the one for answers
+                return ()
+            except APIError:
+                return ("ans",)
         need = ["stt"]
         if feat(c, "translate"):
             need.append("tr")
@@ -13319,13 +13488,20 @@ class App:
     def used_services(self, at_start=False):
         c = self.cfg
         used = []
+        if at_start and screen_only(c):
+            try:
+                return [self.vision_target(quick=True)[0]]
+            except APIError:
+                pass
+        groq = bool(c["use_backup"])                     # (6.44: with the backup off, only when a part has chosen it)
         for t in self.needed_tasks(at_start=at_start):                       # (a part that is turned off needs no service)
             pid = c[f"{t}_provider"]
+            groq = groq or pid == "groq"
             if (self.provider(pid) or {}).get("kind") in ("live", "local", "llm"):
                 continue
             if pid != "groq" and c[f"{t}_model"] and self.provider(pid) and pid not in used:
                 used.append(pid)
-        if c["api_key"]:
+        if c["api_key"] and groq:
             used.insert(0, "groq")
         return used
 
@@ -13405,6 +13581,7 @@ class App:
             if dev is not None and (src == "them" or want_mic):
                 c = AudioCapture(pa, dev, src, self.cfg["sensitivity"], sink)
                 c.set_gain(self.cfg["mic_gain"])
+                c.everyone = src == "me" and not want_loop and in_person(self.cfg)
                 ar = getattr(self, "audio_rec", None)
                 c.saver = ar.write if ar is not None else None
                 if preview and src == live_src:
@@ -13454,8 +13631,9 @@ class App:
         self.preflight_fail = 0.0
         return ""
 
-    def api_start(self, resume=False):
-        """resume=True: go on with the last meeting (same file, same transcript) instead of a new one."""
+    def api_start(self, resume=False, mode=""):
+        """mode: the mode the window shows. If the settings say another one, nothing is opened (6.44: Start pressed right
+        after "Screen" still opened the microphone). resume=True: go on with the last meeting (same file, same transcript) instead of a new one."""
         if not self.running and not self.stopping and not self.missing_tasks(self.needed_tasks(at_start=True)):
             bad = self.preflight()
             if bad:
@@ -13464,6 +13642,8 @@ class App:
             if self.running:
                 return {"ok": True}
             c = self.cfg
+            if mode and mode != c["work_mode"]:
+                return {"ok": False, "error": "The mode was still being changed, so nothing was started. Press Start again."}
             missing = self.missing_tasks(self.needed_tasks(at_start=True))
             if missing:
                 return {"ok": False, "error": "setup", "missing": missing}
@@ -13608,7 +13788,10 @@ class App:
                     now_t = time.time()
                     woke = now_t - tick > 20                   # the loop wakes every 3 s: a long gap = the PC was asleep
                     tick = now_t
-                    dead = any(not c.is_alive() for c in list(self.captures))
+                    # (6.44) also when nothing is open at all: a mode change whose devices could not be opened left the
+                    # meeting running without any sound, and nothing tried again
+                    dead = (not self.captures and not self.restart_lock.locked()) or \
+                        any(not c.is_alive() for c in list(self.captures))
                     dead_since = (dead_since or now_t) if dead else 0.0
                     if not dead:
                         dead_fails = 0
@@ -13722,10 +13905,13 @@ class App:
                     self.session = None
                     self._set_review(Engine(self, session, workers=False))
                 self.publish_running()
-                if lost[0]:
-                    self.hub.toast("warn", f"Meeting saved, but the last {lost[0]} sentence(s) ({lost[1]:.0f} s of speech) "
-                                           "could not be written: no speech-to-text service answered in time."
-                                           + (" The meeting sound is kept." if ar is not None else ""))
+                gone = (f" The last {lost[0]} sentence(s) ({lost[1]:.0f} s of speech) could not be written: no speech-to-text "
+                        "service answered in time." + (" The meeting sound is kept." if ar is not None else "")) if lost[0] else ""
+                if getattr(session, "save_bad", False):
+                    self.hub.toast("error", "The meeting could NOT be saved to its file yet. Free some space or check the folder, and keep "
+                                            "the program open: it tries again." + gone)
+                elif gone:
+                    self.hub.toast("warn", "Meeting saved." + gone)
                 else:
                     self.hub.toast("ok", "Meeting saved.")
                 self._gpu_reload_if_waiting()
@@ -13797,6 +13983,15 @@ class App:
         if not eng or entry_id is None:
             return {"ok": False, "error": "There is no transcript yet."}
         return {"ok": True, "changed": bool(eng.edit(entry_id, text))}
+
+    def api_translate_again(self, entry_id=None):
+        off = feature_off(self.cfg, "translate")
+        if off:
+            return off
+        eng = self.helper()
+        if not eng or not eng.translate_again(entry_id):
+            return {"ok": False, "error": "This line cannot be translated again now."}
+        return {"ok": True}
 
     def api_summary(self):
         off = feature_off(self.cfg, "after")
@@ -13999,9 +14194,11 @@ class App:
             bool(self.provider(x).get("api_key")) and self.provider(x).get("kind") != "live"
         if pid in ("llm", "local"):
             raise APIError("The local model cannot read pictures. Choose an online service in Setup › Services › Reading the screen.")
-        if not pid or not usable(pid):
-            if model and pid:
-                model = ""  # the chosen service cannot be used: its model name does not fit another service
+        if pid and not usable(pid):                    # (6.44) a picture never goes to another service than the chosen one
+            name = (self.provider(pid) or {}).get("name", "The chosen service")
+            raise APIError(f"{name} is chosen for reading the screen, but it cannot be used (removed, or no API key). "
+                           "Choose another one in Setup › Services › Reading the screen.")
+        if not pid:
             pid = next((x for x in [c["ans_provider"], "groq"] + [p["id"] for p in c["providers"]] if usable(x)), "")
         if not pid:
             raise APIError("Reading the screen needs an online AI service with an API key (Groq, OpenAI, Gemini …). "
@@ -14136,7 +14333,10 @@ class App:
                         except OSError as e:
                             log("the area to read was not saved:", short(e, 100), level="warn")
                 return screen_png(w, h, data), "the area you drew"
-            if mode == "window" and rects["front_window"]:
+            if mode == "window" and not rects["front_window"]:       # (6.44: the whole screen was read and sent instead)
+                raise APIError("No window is in front, so nothing was read. Click the window you want read and try again, "
+                               "or choose Draw an area.")
+            if mode == "window":
                 r = rects["front_window"]
                 return screen_png(r[2], r[3], grab_rect(r)), "the window in front"
             r = rects["front_monitor"]
@@ -14149,7 +14349,7 @@ class App:
             c = self.cfg
             chosen = c.get("screen_area_mode", "screen")
             mode = what or chosen
-            self.vision_target(quick=True)            # no service for pictures: said before the countdown and the box
+            to = self.vision_target(quick=True)[0]    # no service for pictures: said before the countdown and the box
             saved = parse_area(c.get("screen_area")) if mode == "same" and not new_area else None
             draw = new_area or mode == "area" or (mode == "same" and not saved)
             keep = mode == "same" or (new_area and chosen == "same")
@@ -14172,6 +14372,8 @@ class App:
                 return
             png, what_read = got
             pid, model = self.vision_target()
+            if pid != to:                             # (6.44: changed in Setup while the box was drawn)
+                raise APIError("The service that reads the screen was changed meanwhile, so nothing was sent. Try again.")
             live = self.live_engine()
             my_name = lang_name(c["my_language"])
             if live and not feat(c, "answers"):
@@ -14311,19 +14513,10 @@ class App:
         targets = eng.stt_targets("me")
         if not targets:
             return {"ok": False, "error": "Say mode needs Groq (free) or a local model to write your words: "
-                                          "add one in Setup › Services."}
-        if targets and all(t[0] == "local" for t in targets) and isinstance(LOCAL.model, VoskModel) \
-                and vosk_lang(LOCAL.path or "") != ml:
-            return {"ok": False, "error": f"The light Vosk model does not understand {lang_name(ml)}. Use a Whisper model "
-                                          "or add a Groq key for say mode."}
-        if targets and all(t[0] == "local" for t in targets) and isinstance(LOCAL.model, TinyModel) \
-                and ml not in LOCAL.model.codes:
-            return {"ok": False, "error": f"The TinyASR model does not understand {lang_name(ml)}. Choose a model with "
-                                          f"{lang_name(ml)} or add a Groq key for say mode."}
-        if targets and all(t[0] == "local" for t in targets) and ml != "en" \
-                and re.search(r"\.en\b|distil", os.path.basename(LOCAL.path or "").lower()):
-            return {"ok": False, "error": f"The local model understands English only, not {lang_name(ml)}. Use a multilingual "
-                                          "Whisper model or add a Groq key for say mode."}
+                                          f"{groq_hint(self.cfg)} in Setup › Services, or choose a local model."}
+        lacks = eng.local_lacks(ml) if all(t[0] == "local" for t in targets) else ""
+        if lacks:
+            return {"ok": False, "error": f"{lacks}, or {groq_hint(self.cfg)} for say mode."}
         eng.say_mode = True
         eng.apply_live_pause()                         # a live service does not hear my microphone in say mode
         self.hub.publish("say_mode", on=True)
@@ -14716,6 +14909,8 @@ class App:
                 return {"ok": False, "stale": True, "error": "These notes belong to another meeting: they were not saved."}
         s.set_notes(mine=str(text or ""))
         self._session_changed(s)
+        if getattr(s, "save_bad", False):
+            return {"ok": False, "error": "Your notes are not on the disk yet: the meeting file cannot be written now. It is tried again."}
         return {"ok": True, "session_file": s.path}
 
     def api_notes_full(self):
@@ -14736,7 +14931,7 @@ class App:
         if off:
             return off
         if not (str(self.cfg.get("job_ad") or "").strip() or about_text(self.cfg).strip()):
-            return {"ok": False, "error": "Add the job advert (Meeting › Job advert) or your CV (About me) first."}
+            return {"ok": False, "error": "Add the job advert (Setup › Meeting) or write About you (Setup › Answers) first."}
         eng = self.helper() or self.tool_engine()
         try:
             terms = eng.glossary_suggest()
@@ -14759,7 +14954,7 @@ class App:
         if not search_words(query):
             return {"ok": False, "error": "Write a word or a question to look for."}
         hits, checked = search_meetings(MEETINGS_DIR, query, days)
-        out = {"ok": True, "matches": hits, "checked": checked, "days": days, "answer": ""}
+        out = {"ok": True, "more": len(hits) >= 40, "matches": hits, "checked": checked, "days": days, "answer": ""}
         if ask and hits and not feat(self.cfg, "answers"):
             out["answer_error"] = "Suggested answers are turned off (Setup › Features): only the matches are shown."
         elif ask and hits:
@@ -16105,7 +16300,7 @@ class App:
         if eng:
             self.hub.publish("speech_mode", **eng.speech_mode())
             if LOCAL.state == "error" and self.running and self.local_in_use():
-                self.hub.toast("error", "Local model: " + LOCAL.error + (" Groq is used instead." if self.cfg["api_key"] else ""))
+                self.hub.toast("error", "Local model: " + LOCAL.error + (" Groq is used instead." if self.cfg["use_backup"] and self.cfg["api_key"] else ""))
 
     def local_state(self):
         return {"ok": True, "local": LOCAL.info(), "models": find_models(self.cfg["local_model"]),

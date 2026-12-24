@@ -253,6 +253,7 @@ body.subs .entry.cont.has-tr .fa,body.subs .entry.cont.pending.has-tr .live-fa{m
 .answer-card{overflow:hidden}                       /* (nothing of it is ever drawn over the transcript or the status bar) */
 .answer-card > :not(.answer-body){flex-shrink:0}
 .answer-card > .coach,.answer-card > .saycard,.answer-card > .notes{flex-shrink:1;min-height:0;overflow:auto}   /* these give way first */
+.answer-card > .coach:not(.compact){flex-shrink:0}      /* (6.44) opened details were squeezed to one cut-off line */
 .answer-card .notes[open]{max-height:30%}
 .answer-body.more{-webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - 18px),transparent);mask-image:linear-gradient(to bottom,#000 calc(100% - 18px),transparent)}
 .q-block{padding:8px 12px;border-radius:12px;background:var(--surface-2);border:1px solid var(--border);margin-bottom:10px}
@@ -267,6 +268,10 @@ body.subs .entry.cont.has-tr .fa,body.subs .entry.cont.pending.has-tr .live-fa{m
 .a-lead{font-weight:700;color:var(--text)}
 .a-rest{color:var(--text-2)}
 /* (6.40) one sentence per line: while speaking, the eye finds its place again after every look at the camera */
+.ansfail{display:flex;align-items:center;gap:8px;flex:none;width:100%;text-align:start;padding:8px 14px;border:0;border-bottom:1px solid var(--danger-border);background:var(--danger-soft);color:var(--danger);font:inherit;font-size:.9rem;font-weight:600;cursor:pointer}
+.ansfail[hidden]{display:none} .ansfail svg{flex:none}
+body.f-answers-off .ansfail{display:none}
+#ovStat{flex:none;font-size:.9rem;font-weight:600;color:#ffd9a0;padding:0 4px 3px} #ovStat[hidden]{display:none}
 .a-text.lines .a-s{display:block;margin-top:.42em}
 .a-text.lines .a-lead.full{display:block}
 .a-text.lines .a-s.join{display:inline;margin-top:0}
@@ -518,7 +523,7 @@ body.drawer-open .toasts{right:calc(min(560px,100vw) + 16px)}   /* never on top 
 .drawer-head h2{margin:0;font-size:1.15rem;flex:1}
 .saved{font-size:.78rem;color:var(--muted);display:inline-flex;gap:5px;align-items:center}
 .saved.show{color:var(--ok)}
-.tabs{display:flex;gap:0;padding:12px 10px 0;border-bottom:1px solid var(--border);overflow-x:auto}
+.tabs{display:flex;flex-wrap:wrap;gap:0;padding:12px 10px 0;border-bottom:1px solid var(--border)}
 .tab{border:0;background:none;padding:9px 9px;font-weight:600;font-size:.86rem;color:var(--muted);border-bottom:2px solid transparent;margin-bottom:-1px;white-space:nowrap;display:inline-flex;gap:6px;align-items:center}
 .tab:hover{color:var(--text)}
 .tab.active{color:var(--accent);border-bottom-color:var(--accent)}
@@ -671,6 +676,7 @@ h2 .ver{margin-inline-start:6px}
 .toggle input:focus-visible + .switch{outline:2px solid var(--accent);outline-offset:2px}
 .toggle .tt{display:flex;flex-direction:column;gap:2px}
 .toggle .tt b{font-size:.9rem;font-weight:600}
+.toggle .tt b span{font-size:inherit!important;color:inherit!important;font-weight:inherit!important}
 .toggle .tt span{font-size:.8rem;color:var(--muted);line-height:1.45;font-weight:400}
 .field > label.toggle{font-weight:400;font-size:inherit}
 .callout{display:flex;gap:10px;padding:12px 14px;border-radius:12px;background:var(--accent-soft);color:var(--accent-text);font-size:.85rem;line-height:1.55}
@@ -993,7 +999,7 @@ body.capturing #sbDelay,body.capturing #sbUsage{display:none}
   .topbar{padding:8px 10px;gap:8px}
   .layout{padding:8px;gap:8px}
 }
-.toolpop{position:absolute;right:12px;top:50px;z-index:20;min-width:270px;background:var(--surface);border:1px solid var(--border);border-radius:12px;box-shadow:var(--shadow-lg);padding:6px;display:flex;flex-direction:column;gap:2px}
+.toolpop{overflow-y:auto;overscroll-behavior:contain;position:absolute;right:12px;top:50px;z-index:20;min-width:270px;background:var(--surface);border:1px solid var(--border);border-radius:12px;box-shadow:var(--shadow-lg);padding:6px;display:flex;flex-direction:column;gap:2px}
 .toolpop button{display:flex;align-items:center;gap:10px;border:0;background:transparent;border-radius:9px;padding:9px 10px;text-align:left;font-size:.88rem;font-weight:600;color:var(--text)}
 .toolpop button:hover:not(:disabled){background:var(--surface-2)}
 .toolpop button:disabled{opacity:.45}
@@ -1152,6 +1158,7 @@ pre.code{direction:ltr;text-align:left;background:var(--surface-3);border-radius
       </div>
       <div class="endbar" id="endBar" hidden role="status"><b>Meeting saved.</b><span class="eb-acts"><button class="btn sm soft" data-end="summary" data-part="after"><span data-icon="list"></span>Summary</button><button class="btn sm ghost" data-end="feedback" data-part="after"><span data-icon="sparkles"></span>How did I do?</button><button class="btn sm ghost" data-end="export"><span data-icon="file"></span>Export</button></span><button class="cx-x" id="endX" aria-label="Hide">×</button></div>
       <div class="newq" id="newQ" hidden role="button" tabindex="0"><b>New question</b><span id="newQText"></span><u>Show now <kbd data-k="waiting"></kbd></u></div>
+      <button class="ansfail" id="ansFail" hidden></button>
       <div class="answer-body" id="answerBody"></div>
       <div class="nowstrip" id="nowStrip" aria-live="polite"></div>
       <div class="answer-foot">
@@ -1209,6 +1216,17 @@ pre.code{direction:ltr;text-align:left;background:var(--surface-3);border-radius
     </section>
     <section class="pane" data-pane="meeting">
       <div class="field">
+        <span class="label">Languages spoken in the meeting</span>
+        <div class="langs" id="langChips"></div>
+        <div class="help">Choose the language people really speak in the meeting; a wrong one gives wrong text. Add a second one only when both are spoken.</div>
+      </div>
+      <div class="two">
+        <div class="field"><label for="fMyLang">My language (translations)</label><select class="input" id="fMyLang" data-key="my_language"></select>
+          <div class="help">Lines, explanations and the summary are shown in this language.</div></div>
+        <div class="field"><label for="fAnsLang">Suggested answers in</label><select class="input" id="fAnsLang" data-key="answer_language"></select>
+          <div class="help">Usually the language of the question.</div></div>
+      </div>
+      <div class="field">
         <label for="fContext">What is this meeting about?</label>
         <textarea class="input" id="fContext" data-key="context" rows="4" placeholder="Job interview for a Network Engineer position. Topics: Cisco routing & switching, OSPF, BGP, VLANs."></textarea>
         <div class="chips">
@@ -1236,17 +1254,6 @@ pre.code{direction:ltr;text-align:left;background:var(--surface-3);border-radius
         <button class="btn sm ghost" id="glossFill" style="margin-top:6px" title="Finds the technical words in your job advert and CV and adds the new ones here"><span data-icon="sparkles"></span>Fill from job advert and CV</button>
       </div>
       <label class="toggle" data-part="after"><input type="checkbox" data-key="debrief_scores"><span class="switch"></span><span class="tt"><b>Scores in the review</b><span>"How did I do?" also gives scores (clarity, structure, depth, examples, follow-up) and the three most useful fixes. One extra small request.</span></span></label>
-      <div class="field">
-        <span class="label">Languages spoken in the meeting</span>
-        <div class="langs" id="langChips"></div>
-        <div class="help">One language: recognition is told it (faster, more accurate). Several: each sentence is recognised as one of them.</div>
-      </div>
-      <div class="two">
-        <div class="field"><label for="fMyLang">My language (translations)</label><select class="input" id="fMyLang" data-key="my_language"></select>
-          <div class="help">Lines, explanations and the summary are shown in this language.</div></div>
-        <div class="field"><label for="fAnsLang">Suggested answers in</label><select class="input" id="fAnsLang" data-key="answer_language"></select>
-          <div class="help">Usually the language of the question.</div></div>
-      </div>
       <div class="field" data-part="detect"><label for="fMeetWords">Meeting reminder: also these window titles</label><input class="input" id="fMeetWords" data-key="meeting_words" maxlength="300" spellcheck="false" placeholder="e.g. Standup, Weekly sync, Interview — comma separated">
         <div class="help">Zoom, Teams (also in a web browser), Google Meet and Webex meetings are noticed by themselves. If your meetings have other names in their window title, write words of them here.</div></div>
       <div class="two">
@@ -1258,17 +1265,6 @@ pre.code{direction:ltr;text-align:left;background:var(--surface-3);border-radius
 
     <!-- ANSWERS -->
     <section class="pane" data-pane="answers">
-      <div class="field" data-part="answers">
-        <label for="fStyle">How should suggested answers sound?</label>
-        <textarea class="input" id="fStyle" data-key="answer_style" rows="3" placeholder="Empty = the default style: clear, confident and concise (2-4 sentences); technical questions get correct, specific technical answers."></textarea>
-        <div class="help">Also used by Read my screen: for example “Answer at university level, with the reasoning” gives deeper answers to questions read from the screen.</div>
-        <div class="chips">
-          <button class="pchip" data-fill="answer_style" data-text="Short and confident: 2-3 sentences, simple spoken English.">Short &amp; confident</button>
-          <button class="pchip" data-fill="answer_style" data-text="Technical and precise, 3-5 sentences. Mention real commands, protocols and numbers when useful.">Technical</button>
-          <button class="pchip" data-fill="answer_style" data-text="For behavioral questions use the STAR method (Situation, Task, Action, Result) in 4-6 sentences.">STAR method</button>
-          <button class="pchip" data-fill="answer_style" data-text="Friendly and natural, like a relaxed conversation. 2-4 sentences.">Friendly</button>
-        </div>
-      </div>
       <div class="field">
         <span class="label">About you</span>
         <div class="seg" id="aboutSrc"><button data-val="text">Write it here</button><button data-val="file">Use a file (CV)</button></div>
@@ -1280,6 +1276,17 @@ pre.code{direction:ltr;text-align:left;background:var(--surface-3);border-radius
           <div class="about-file" id="aboutFile"></div>
           <div class="input-row" style="margin-top:8px"><button class="btn sm" id="aboutChoose"><span data-icon="folder"></span>Choose file…</button><button class="btn sm ghost" id="aboutClear">Remove</button></div>
           <div class="help">A Word (.docx), PDF or text file with your CV or background. The first part (about 8,000 characters) is used for answers. The file is only read on this computer and sent to your AI service with each answer, like the written text. Only one of the two is used at a time.</div>
+        </div>
+      </div>
+      <div class="field" data-part="answers">
+        <label for="fStyle">How should suggested answers sound?</label>
+        <textarea class="input" id="fStyle" data-key="answer_style" rows="3" placeholder="Empty = the default style: clear, confident and concise (2-4 sentences); technical questions get correct, specific technical answers."></textarea>
+        <div class="help">Also used by Read my screen: for example “Answer at university level, with the reasoning” gives deeper answers to questions read from the screen.</div>
+        <div class="chips">
+          <button class="pchip" data-fill="answer_style" data-text="Short and confident: 2-3 sentences, simple spoken English.">Short &amp; confident</button>
+          <button class="pchip" data-fill="answer_style" data-text="Technical and precise, 3-5 sentences. Mention real commands, protocols and numbers when useful.">Technical</button>
+          <button class="pchip" data-fill="answer_style" data-text="For behavioral questions use the STAR method (Situation, Task, Action, Result) in 4-6 sentences.">STAR method</button>
+          <button class="pchip" data-fill="answer_style" data-text="Friendly and natural, like a relaxed conversation. 2-4 sentences.">Friendly</button>
         </div>
       </div>
       <div class="field" data-part="answers">
@@ -1596,6 +1603,7 @@ pre.code{direction:ltr;text-align:left;background:var(--surface-3);border-radius
 
 <div class="toasts" id="toasts" aria-live="polite"></div>
 <div class="helppop" id="helpPop" hidden role="dialog" aria-label="Keyboard shortcuts and tips">
+  <div class="hrow"><span class="hic" data-icon="help"></span><span>Full guide: <a class="link" href="https://github.com/samaliyan/MeetingAssistant/blob/main/Guide-EN.md" target="_blank" rel="noopener">English</a> · <a class="link" href="https://github.com/samaliyan/MeetingAssistant/blob/main/Guide-FA.md" target="_blank" rel="noopener">فارسی</a></span></div>
   <b>Keyboard</b>
   <div class="hkeys" id="helpKeys"></div>
   <b>In the transcript</b>
@@ -1744,7 +1752,7 @@ const S = {
 };
 
 // actions that really take long (they run tests or wait for services); everything else answers quickly
-const SLOW_API = {hide_test: 30, glossary_suggest: 120, recording_link: 60, model_news: 90, selfcheck: 90, job_prep: 120, practice_questions: 120, practice_grade: 120, practice_spoken: 60, check_models: 90, test_services: 240, local_test: 360, provider_test: 120, save_provider: 120, credit: 90,
+const SLOW_API = {hide_test: 30, glossary_suggest: 120, recording_link: 60, model_news: 90, selfcheck: 90, job_prep: 120, practice_questions: 120, practice_grade: 120, practice_spoken: 60, check_models: 90, test_services: 960, local_test: 360, provider_test: 120, save_provider: 120, credit: 90,
                   audio_check: 90, test_proxy: 60, test_connection: 60, local_delete: 60, stop: 60, start: 60,
                   say: 75, search_meetings: 75, export: 60, about_file: 60};
 async function api(name, body={}){
@@ -1820,7 +1828,7 @@ function handle(m){
     case "speaking": return onSpeaking(m);
     case "entry": return upsertEntry(m.entry);
     case "stats": { const was = !!(S.quota && S.quota.blocked); S.stats=m.stats||{}; S.quota=m.quota; S.usage=m.usage||{}; renderFooter(); if(was !== !!(S.quota && S.quota.blocked)) renderRunning(); renderSumBtn(); return; }
-    case "net": S.net=m.net; renderFooter(); renderRunning(); if(S.cfg) renderGroq(); return;
+    case "net": S.net=m.net; renderFooter(); renderRunning(); if(S.cfg){ renderGroq(); renderOverview(); } return;
     case "toast": return toast(m.level, m.text);
     case "devices_in_use": S.inUse = m; return;
     case "session": return newSession(m);
@@ -1883,7 +1891,7 @@ function newSession(m){
   S.endShow = false; $("#endBar").hidden = true;
   S.names = m.names || {}; S.myNotes = m.my_notes || ""; S.notesFull = m.notes_full || ""; S.nfState = ""; S.say = null; hideSayCard();
   clearTranscript(); S.sessionFile = m.session_file || ""; fillNotes(); S.recName = m.recording || ""; S.hasAudio = !!m.has_audio; S.summary = m.summary || ""; S.feedback = m.feedback || ""; S.fbStats = null; S.paused = false; S.notes = m.coach_notes || {};
-  replayEntries(m.entries);
+  replayEntries(m.entries); S.sumLines = S.fbLines = S.entries.size; S.countFile = S.sessionFile;
   if((m.entries || []).length) feed.scrollTop = feed.scrollHeight;
   S.sumState = ""; $("#sumBody").innerHTML = ""; $("#sumNote").innerHTML = ""; $("#sumModal").hidden = true;
   renderTitle();
@@ -1907,6 +1915,8 @@ function onHello(m){
   clearTranscript(); renderTitle();
   S.coach = m.coach || null; S.check = m.answer_check || null; S.notes = m.coach_notes || {}; S.overlay = !!m.overlay; renderOverlayBtn();
   replayEntries(m.entries);
+  if(S.countFile !== S.sessionFile || S.sumLines == null) S.sumLines = S.fbLines = S.entries.size;   // (a reconnect keeps the counts)
+  S.countFile = S.sessionFile;
   $("#logBox").innerHTML = ""; (m.log||[]).forEach(l => addLog(l, false));
   applyConfig(); fillDrawer(true); renderRunning(); renderFooter(); renderAnswer(); renderHide();
   if(S.lastTab === "audio" && $("#drawer").classList.contains("open")) loadDevices();
@@ -1983,6 +1993,7 @@ function applyFeatures(){
   fitSoon(true);
   const coachShown = featOn("coach");
   document.body.classList.toggle("f-panel-off", !featOn("answers") && !coachShown && !featOn("say") && !featOn("notes"));
+  if(document.body.classList.contains("f-panel-off") && document.body.classList.contains("focus")) setFocus(false);
   const ct = document.querySelector(".coach-title"); if(ct) ct.textContent = coachShown ? "Coach" : featOn("say") ? "Say it" : "My notes";
   renderSayBtn(); renderNotes();
 }
@@ -2198,7 +2209,11 @@ async function toggleRun(resume){
   if(resume === true && (S.running || !S.resume)) return;
   S.busy = true; renderRunning();
   let r;
-  try{ r = await api(S.running ? "stop" : "start", resume === true ? {resume: true} : {}); }
+  try{
+    if(S.running) r = await api("stop");                     // (Stop never waits for anything)
+    else if(!await settingsReady()) r = {ok: false, error: "Your last change in Setup is not saved yet, so nothing was started. Press Start again in a moment."};
+    else r = await api("start", Object.assign({mode: curMode()}, resume === true ? {resume: true} : {}));
+  }
   finally{ S.busy = false; renderRunning(); }
   if(!r.ok){
     if(r.error === "setup"){ openDrawer("connection"); toast("warn", "Setup is not complete: " + (r.missing || []).join("; ") + ". Add Groq (free) or another service."); }
@@ -2494,7 +2509,7 @@ async function playLine(id, btn){
 }
 function fillEntry(el, e){
   const scr = e.source === "screen";
-  el.className = "entry " + e.source + (el.classList.contains("latest") ? " latest" : "") + (el.classList.contains("cont") ? " cont" : "") + (el.classList.contains("turn-start") ? " turn-start" : "");
+  el.className = "entry " + e.source + (el.classList.contains("latest") ? " latest" : "") + (el.classList.contains("cont") ? " cont" : "") + (el.classList.contains("far") ? " far" : "") + (el.classList.contains("turn-start") ? " turn-start" : "");
   if(scr) el.querySelector(".avatar").innerHTML = icon("monitor"); else el.querySelector(".avatar").textContent = initials(whoOf(e));
   el.querySelector(".who").textContent = whoOf(e);
   el.querySelector(".time").textContent = clock(e.t0);
@@ -2534,7 +2549,10 @@ function fillEntry(el, e){
   if(e.tr_state === "pending" || (e.tr_state === "streaming" && !e.translation)){
     fa.classList.add("pending"); fa.innerHTML = `<span class="spinner"></span>Translating…`;
   } else if(e.tr_state === "error" && !e.translation){
-    fa.classList.add("err"); fa.textContent = "Translation failed.";
+    fa.classList.add("err"); fa.textContent = "Translation failed. ";
+    const b = document.createElement("button"); b.className = "linkbtn"; b.textContent = "Try again";
+    b.onclick = async () => { b.disabled = true; const r = await api("translate_again", {entry_id: e.id}); if(!r.ok){ b.disabled = false; toast("warn", r.error || "Not possible now."); } };
+    fa.appendChild(b);
   } else if(e.tr_state !== "off"){
     fa.setAttribute("dir", myLang().rtl ? "rtl" : "ltr"); fa.setAttribute("lang", myLang().code);
     fa.textContent = e.translation;
@@ -2600,11 +2618,13 @@ function upsertEntry(e, silent, batch){
   if(!S.scrShown) S.scrShown = new Set();
   const scrNew = e.source === "screen" && !silent && !S.scrShown.has(e.id) && !!e.answer;   // (you asked for it: shown at once)
   if(scrNew) S.scrShown.add(e.id);
+  // (6.44) "Answer now" (button, F2, or the key from any program): the answer you asked for is shown at once
+  if(e.forced && !silent && e.ans_state === "thinking" && !(was && was.ans_state === "thinking") && e.source !== "screen") S.forceId = e.id;
   const wanted = (e.forced && S.forceId === e.id) || scrNew;
   if(has){
     // Follows the conversation by itself: the panel always shows the answer to the newest question, with no click.
     // Only a line the user picked on purpose (click, arrow keys, F2 on an old line) stays until a NEWER question is answered.
-    if(wanted && e.ans_state === "done") S.forceId = null;
+    if(wanted && e.ans_state === "done") S.forceId = null;      // (until then; looking at another answer ends it too)
     const newest = newestAnswered();
     const pinnedNow = S.pinned && cur && cur.answer && !(newest && newest.t0 > cur.t0);
     if(wanted) { S.pinned = false; S.panelId = e.id; clearQueued(); refreshChips(); }
@@ -2652,7 +2672,7 @@ function clearQueued(){ S.queued = null; $("#newQ").hidden = true; $("#newQ").pa
 function takeQueued(){
   $("#newQ").parentElement.classList.remove("q-wait");
   if(S.queued == null){ $("#newQ").hidden = true; return; }
-  const id = S.queued; S.queued = null; $("#newQ").hidden = true;
+  const id = S.queued; S.queued = null; S.forceId = null; $("#newQ").hidden = true;
   S.pinned = false; S.panelId = id; renderAnswer(); refreshChips(); updateNav();
 }
 if(!OVERLAY) document.querySelector(".answer-card .card-head h2").after($("#newQ"));   // (in the header: nothing moves)
@@ -2894,8 +2914,12 @@ function renderSubsSoon(){
   subsAt = requestAnimationFrame(() => { subsAt = 0; if(OVERLAY) renderSubs(); else renderNow(); });
 }
 /* Focus page (F10): the transcript is hidden; one strip at the bottom shows what is being said right now */
-function setFocus(on){
+function setFocus(on, quiet){
   if(OVERLAY) return;
+  if(on && document.body.classList.contains("f-panel-off")){      // (6.44) no answer panel now: the page would be empty
+    if(!quiet) toast("info", "Focus shows only the question and its answer. In this mode there are none.");
+    return;
+  }
   document.body.classList.toggle("focus", on);
   $("#focusBtn").classList.toggle("on", on);
   $("#focusLabel").textContent = on ? "Full transcript" : "Focus";
@@ -2927,7 +2951,7 @@ function renderNow(){
   box.querySelector(".ns-o").textContent = item.o;
   if(item.f) box.querySelector(".ns-f").textContent = item.f;
 }
-try{ if(!OVERLAY && localStorage.getItem("ma.focus") === "1") setTimeout(() => setFocus(true), 0); }catch{}
+try{ if(!OVERLAY && localStorage.getItem("ma.focus") === "1") setTimeout(() => setFocus(true, true), 0); }catch{}
 function subItems(){
   // finished lines: the other side always; my own lines only when they were translated
   const fin = [...S.entries.values()].filter(e => e.source !== "screen" && (e.source !== "me" || hasTr(e)) && String(e.text || e.translation || "").trim())
@@ -2978,7 +3002,17 @@ if(OVERLAY){                    // this page is the see-through window: only the
   const oc = document.createElement("div"); oc.id = "ovCoach"; oc.hidden = true;
   const os = document.createElement("div"); os.id = "ovScreen"; os.hidden = true;
   const sb = document.createElement("div"); sb.id = "ovSub"; sb.setAttribute("aria-live", "polite");
-  box.append($("#sayCard"), $("#newQ"), $("#answerBody"), os, oc, sb);
+  const st = document.createElement("div"); st.id = "ovStat"; st.hidden = true; st.setAttribute("role", "status");
+  box.append(st, $("#sayCard"), $("#newQ"), $("#ansFail"), $("#answerBody"), os, oc, sb);
+  // (6.44) messages cannot be seen in the main window now (it is minimized): one line here says what is wrong
+  let lost = 0;
+  setInterval(() => {
+    lost = S.online ? 0 : lost + 1;
+    const m = S.ovMsg && Date.now() < S.ovMsg.until ? S.ovMsg.text : "";
+    const t = lost > 4 ? "The program is not responding" : S.running && S.paused ? "Paused — nothing is heard or written" : S.running && liveProblem() ? "Problem: " + liveProblem() : m;
+    if(st.textContent !== t) st.textContent = t;
+    st.hidden = !t;
+  }, 1000);
   setInterval(() => { if(S.ovScreenUntil && Date.now() > S.ovScreenUntil){ S.ovScreenUntil = 0; os.hidden = true; $("#answerBody").style.display = ""; } }, 1000);
   [...document.body.children].forEach(c => { if(c.tagName !== "SCRIPT") c.style.display = "none"; });
   document.body.prepend(box);
@@ -3135,6 +3169,30 @@ $("#coMore").onclick = () => {
 };
 $("#coAskTop").onclick = () => askCoach("");
 $("#coOne").onclick = () => $("#coMore").click();
+["#coOne", "#ctxBar"].forEach(q => $(q).addEventListener("keydown", ev => { if(ev.target === ev.currentTarget && (ev.key === "Enter" || ev.key === " ")){ ev.preventDefault(); ev.stopPropagation(); ev.currentTarget.click(); } }));
+/* (6.44) a window that opens takes the keyboard, Tab stays inside it, and closing gives the keyboard back */
+const DLG = {back: null, cur: null};
+const dlgOpen = () => $$(".modal").filter(m => !m.hidden).pop() || ($("#drawer").classList.contains("open") ? $("#drawer") : null);
+const dlgFocus = d => [...d.querySelectorAll("a[href],button,input,select,textarea,summary,[tabindex='0']")].filter(x => !x.disabled && x.offsetParent && x.tabIndex >= 0);
+if(!OVERLAY){
+  const watch = () => {
+    const d = dlgOpen(); if(d === DLG.cur) return;
+    if(d && !DLG.cur) DLG.back = document.activeElement;
+    DLG.cur = d;
+    if(d) setTimeout(() => { if(dlgOpen() === d && !d.contains(document.activeElement)){ const f = dlgFocus(d); (f.find(x => !/^(Close|Dismiss)$/.test(x.getAttribute("aria-label") || "")) || f[0])?.focus({preventScroll: true}); } }, 60);
+    else if(DLG.back && DLG.back.isConnected && !S.running && document.activeElement === document.body) DLG.back.focus({preventScroll: true, focusVisible: false});
+  };
+  const mo = new MutationObserver(watch);
+  $$(".modal").forEach(m => mo.observe(m, {attributes: true, attributeFilter: ["hidden"]}));
+  mo.observe($("#drawer"), {attributes: true, attributeFilter: ["class"]});
+  document.addEventListener("keydown", ev => {
+    if(ev.key !== "Tab") return;
+    const d = dlgOpen(); if(!d) return;
+    const f = dlgFocus(d); if(!f.length) return;
+    const at = f.indexOf(document.activeElement);
+    if(at < 0 || (ev.shiftKey ? at === 0 : at === f.length - 1)){ ev.preventDefault(); f[ev.shiftKey ? f.length - 1 : 0].focus(); }
+  });
+}
 $("#coNotes").onclick = () => openNotes(false);
 function openNotes(auto){
   const n = S.notes || {}, b = n.brief && typeof n.brief === "object" ? n.brief : {};
@@ -3170,6 +3228,7 @@ function findOnLeft(id){                                  // the line of this an
   el.classList.remove("flash"); void el.offsetWidth; el.classList.add("flash");
 }
 function showAnswerOf(id, pin){
+  S.forceId = null;
   clearQueued();
   const l = answeredList(), last = l[l.length - 1];
   S.panelId = id; S.pinned = !!pin && !(last && last.id === id);       // choosing the newest answer means "follow again"
@@ -3201,7 +3260,7 @@ function markLatest(){
   S.entries.forEach(e => { if(e.source === "them" && (!best || e.t0 > best.t0)) best = e; });
   $$("#list article.entry.latest").forEach(el => { if(!best || el.id !== "e" + best.id) el.classList.remove("latest"); });
   if(best){ const el = document.getElementById("e" + best.id); if(el) el.classList.add("latest"); }
-  if(best && best.translation && !S.tipShown){
+  if(best && best.translation && !S.tipShown && !OVERLAY){
     let seen = false; try{ seen = localStorage.getItem("ma.tip.select") === "1"; }catch{}
     S.tipShown = true;
     if(!seen && (featOn("translate") || featOn("answers"))) setTimeout(() => toast("info", "Tip: select words in a line to get " + (featOn("translate") || featOn("answers") ? "their meaning in " + myLang().name + (featOn("answers") ? " or an answer about them." : ".") : "") + (S.running && keyText("pause") ? ` Press ${keyText("pause")} to pause.` : "")), 800);
@@ -3433,7 +3492,7 @@ function fitQ(){
   q.classList.remove("tight", "tighter");
   if(q.classList.contains("open") || !b.clientHeight) return;
   const room = b.clientHeight * 0.42;
-  if(q.offsetHeight > room){ q.classList.add("tight"); if(q.offsetHeight > room) q.classList.add("tighter"); }
+  if(q.offsetHeight > room){ q.classList.add("tight"); if(q.offsetHeight > room && q.querySelector(".q-fa")) q.classList.add("tighter"); }
 }
 window.addEventListener("resize", () => requestAnimationFrame(fitQ));
 function updMore(){                                   // more text below: a fade, and in the overlay a small sign with the key
@@ -3486,6 +3545,7 @@ function renderAnswerIfIdle(){
   if(!e || !e.answer || (OVERLAY && !featOn("answers"))) renderAnswer();
 }
 function renderThinking(){
+  renderFail();
   const cur = S.panelId != null ? S.entries.get(S.panelId) : null;
   let show = null;
   S.entries.forEach(e => { if((e.ans_state === "thinking" || e.ans_state === "streaming") && (!cur || e.t0 >= cur.t0 || e.id === S.forceId) && e.id !== S.panelId) show = e; });
@@ -3494,6 +3554,19 @@ function renderThinking(){
     const n = qNumOf(show), t = show.source === "screen" ? "Reading the screen…" : n ? `Writing the answer to Q${n}…` : "Writing the next answer…";
     if(th.lastChild.textContent !== t) th.lastChild.textContent = t;
   }
+}
+/* (6.44) the newest question has no answer (it failed) while an older answer is on screen: said right above it, so the
+   old answer is never read out as the answer to the new question */
+function renderFail(){
+  const cur = S.panelId != null ? S.entries.get(S.panelId) : null, box = $("#ansFail"); if(!box) return;
+  let last = null;
+  S.entries.forEach(x => { if(x.ans_state && !["off", "none"].includes(x.ans_state) && (!last || x.t0 >= last.t0)) last = x; });
+  const show = !!(cur && cur.answer && last && last.id !== cur.id && last.ans_state === "error" && !last.answer);
+  box.hidden = !show; if(!show) return;
+  const k = OVERLAY ? keyText("g_answer") : "";
+  box.innerHTML = icon("alert") + `<span></span>`;
+  box.lastChild.textContent = `No answer to the newest question: “${(last.question || last.text || "").slice(0, 90)}” — ` + (OVERLAY ? (k ? k + " tries again" : "try again in the program's window") : "press here to try again") + ". Below is an earlier one.";
+  box.onclick = () => last.source === "screen" ? readScreen(S.scrLast && S.scrLast.newArea, S.scrLast && S.scrLast.what) : answerNow(last.id);
 }
 async function answerNow(entryId){
   if(!featOn("answers")) return toast("info", FEATS.find(f => f[0] === "answers")[1] + " is turned off. Turn it on in Setup › Features.");
@@ -3650,7 +3723,7 @@ function onSummary(m){
   const note = $("#sumNote");
   if(m.state === "working"){ if(!m.text) $("#sumBody").innerHTML = ""; note.innerHTML = `<span class="spinner"></span>${esc(m.note || "Writing…")}`; }
   else if(m.state === "streaming") note.innerHTML = `<span class="spinner"></span>Writing…`;
-  else if(m.state === "done"){ S.summary = m.text; note.innerHTML = `${icon("check")}Saved at the end of the meeting file.`; }
+  else if(m.state === "done"){ S.summary = m.text; S.sumLines = S.entries.size; note.innerHTML = `${icon("check")}Saved at the end of the meeting file.`; }
   else if(m.state === "error") note.innerHTML = `${icon("alert")}${esc(m.note || "The summary failed.")}`;
   $("#sumAgain").disabled = ["working", "streaming"].includes(m.state);
 }
@@ -3665,7 +3738,8 @@ async function makeSummary(){
 $("#summaryBtn").onclick = () => {
   if(!featOn("after")) return toast("info", "After the meeting is turned off. Turn it on in Setup › Features.");
   if(["working", "streaming"].includes(S.sumState)) return showSummary();
-  if(S.summary && !S.running){ $("#sumBody").innerHTML = mdLite(S.summary); $("#sumNote").innerHTML = ""; $("#sumAgain").disabled = false; return showSummary(); }
+  const newer = S.entries.size - (S.sumLines ?? S.entries.size);       // (6.44) lines said after this summary was written
+  if(S.summary && !S.running && newer < 5){ $("#sumBody").innerHTML = mdLite(S.summary); $("#sumNote").innerHTML = ""; $("#sumAgain").disabled = false; return showSummary(); }
   makeSummary();
 };
 $("#sumAgain").onclick = makeSummary;
@@ -3872,6 +3946,7 @@ function toast(level, text, action, ms){
   const now = Date.now();
   if(recentToasts.get(text) > now - 4000) return;
   recentToasts.set(text, now);
+  if(OVERLAY && level !== "ok") S.ovMsg = {text: String(text).slice(0, 160), until: now + (level === "error" ? 20000 : 9000)};
   if(recentToasts.size > 60) for(const [k, t] of recentToasts) if(t < now - 4000) recentToasts.delete(k);
   const t = document.createElement("div");
   t.className = "toast " + (level||"info");
@@ -3913,8 +3988,9 @@ function closeDrawer(){
   if(wasOpen){ if(S.running) document.activeElement?.blur?.(); else $("#setupBtn").focus({preventScroll: true, focusVisible: false}); }
 }
 function selectTab(name){
+  if(name !== S.lastTab) document.querySelector(".drawer-body").scrollTop = 0;      // (6.44: a new tab begins at its top)
   S.lastTab = name;
-  $$(".tab").forEach(t => t.classList.toggle("active", t.dataset.tab === name));
+  $$(".tab").forEach(t => { t.classList.toggle("active", t.dataset.tab === name); t.setAttribute("aria-pressed", t.dataset.tab === name ? "true" : "false"); });
   $$(".pane").forEach(p => p.classList.toggle("active", p.dataset.pane === name));
   if(name === "audio") loadDevices();
   if(name === "features") renderFeatures();
@@ -3978,11 +4054,35 @@ function queueSave(obj){
   Object.assign(pendingSave, obj);
   clearTimeout(saveTimer);
   $("#savedState").className = "saved"; $("#savedState").textContent = "Saving…";
-  saveTimer = setTimeout(async () => {
+  saveTimer = setTimeout(saveNow, saveFails ? 3000 : 450);
+}
+/* (6.44) one save after the other, so an older one never lands last; Start waits for them (settingsReady) */
+let saveChain = Promise.resolve();
+const provFlush = {};
+function saveNow(){ clearTimeout(saveTimer); return saveChain = saveChain.then(sendSave, sendSave); }
+let keyFlush = null;
+/* every other change of Setup that is still on its way (a key, the local model) is waited for too */
+let otherSaves = Promise.resolve();
+function alsoSave(p){ otherSaves = Promise.all([otherSaves, p]).catch(() => {}); return p; }
+async function settingsReady(){
+  if(keyFlush) keyFlush();
+  await Promise.all([otherSaves, ...Object.values(provFlush).map(f => f())]);
+  await saveNow();
+  const bad = Object.keys(provPending);          // a service whose new data was refused (the reason is on screen): Start stops once,
+  bad.forEach(k => { delete provPending[k]; });    // then it goes on with that service's last good data - never blocked for ever
+  return !Object.keys(pendingSave).length && !bad.length;
+}
+async function sendSave(){
+    if(!Object.keys(pendingSave).length) return;
     const body = pendingSave; pendingSave = {}; inflightSave = Object.assign({}, inflightSave, body);
     const r = await api("save_config", body);
     for(const k of Object.keys(body)) if(inflightSave[k] === body[k]) delete inflightSave[k];
     if(r.ok){ saveFails = 0; S.cfg = Object.assign(r.config, pendingSave); applyConfig(); renderGroq(); renderOverview(); if(S.lastTab === "features") renderFeatures(); $("#savedState").className = "saved show"; $("#savedState").innerHTML = icon("check")+"Saved"; }
+    else if(r.applied){           // (6.44) in use, only the file could not be written (a full disk): this never stops a meeting
+      S.cfg = Object.assign(r.config, pendingSave); applyConfig(); renderOverview(); saveFails = 0;
+      $("#savedState").className = "saved show"; $("#savedState").textContent = "In use, but not on the disk";
+      if(Date.now() - (S.diskTold || 0) > 60000){ S.diskTold = Date.now(); toast("error", r.error); }
+    }
     else {
       // keep what was typed (newer changes win) and try again, so nothing is silently lost
       pendingSave = Object.assign({}, body, pendingSave);
@@ -3991,7 +4091,6 @@ function queueSave(obj){
       if(saveFails === 1) toast("error", (r.error || "Could not save.") + " Retrying…");
       if(saveFails <= 5) queueSave({}); else { $("#savedState").textContent = "Not saved"; toast("error", "Settings could not be saved. Check the log."); }
     }
-  }, saveFails ? 3000 : 450);
 }
 $$("[data-key]").forEach(el => {
   const k = el.dataset.key;
@@ -4014,8 +4113,12 @@ $$("[data-key]").forEach(el => {
   }
 });
 $$("[data-fill]").forEach(b => b.onclick = () => {
-  const k = b.dataset.fill, el = $(`[data-key="${k}"]`);
-  el.value = b.dataset.text; el.focus(); queueSave({[k]: el.value});
+  const k = b.dataset.fill, el = $(`[data-key="${k}"]`), old = el.value;
+  const put = v => { el.value = v; if(S.cfg) S.cfg[k] = v; queueSave({[k]: v}); };
+  put(b.dataset.text); el.focus();
+  // (6.44) your own text (not one of the examples) is never lost: one press brings it back
+  if(old.trim() && !$$(`[data-fill="${k}"]`).some(x => x.dataset.text === old))
+    toast("warn", "The example replaced your text.", {text: "Bring my text back", run: () => { put(old); el.focus(); }}, 30000);
 });
 
 /* API key */
@@ -4027,11 +4130,13 @@ $("#fKey").addEventListener("input", () => {
     if(v && S.keyPasted) keyTimer = setTimeout(() => toast("warn", "This does not look like a whole key yet (a Groq key starts with gsk_ and is about 56 characters). Copy the whole key and paste it again."), 1500);
     return;
   }
-  keyTimer = setTimeout(async () => {
-    const r = await api("save_config", {api_key: v});
+  const go = async () => {
+    clearTimeout(keyTimer); keyFlush = null;
+    const r = await alsoSave(api("save_config", {api_key: v}));
     if(r.ok){ S.cfg = r.config; $("#fKey").value = ""; $("#fKey").type = "password"; applyConfig(); fillDrawer(true); testConnection(); }
     else toast("error", r.error || "The key could not be saved. Try again.");
-  }, 600);
+  };
+  keyFlush = go; keyTimer = setTimeout(go, 600);
 });
 $("#fKey").addEventListener("paste", () => { S.keyPasted = true; setTimeout(() => { S.keyPasted = false; }, 3000); });   // the warning is for a pasted part, not for typing
 $("#showKey").onclick = () => { const k = $("#fKey"); k.type = k.type === "password" ? "text" : "password"; };
@@ -4131,20 +4236,27 @@ function renderProviders(){
         // every field typed meanwhile is kept and sent together (one change never cancels another)
         provPending[p.id] = Object.assign(provPending[p.id] || {}, fields);
         clearTimeout(provTimers[p.id]);
-        provTimers[p.id] = setTimeout(async () => {
+        let sending = null;
+        const go = () => sending || (sending = send().finally(() => { sending = null; if(provFlush[p.id] === go && !provPending[p.id]) delete provFlush[p.id]; }));
+        const send = async () => {
+          clearTimeout(provTimers[p.id]);
+          if(!provPending[p.id]) return;
           const all = provPending[p.id] || {}; delete provPending[p.id];
           const r = await api("save_provider", {id: p.id, ...all});
           if(r.ok){ S.cfg = r.config; if(all.api_key){ card.querySelector(".key").value = ""; } renderServices(); }
           else { provPending[p.id] = Object.assign(all, provPending[p.id] || {}); toast("error", r.error || "Could not save."); }
-        }, delay);
+        };
+        provFlush[p.id] = go; provTimers[p.id] = setTimeout(go, delay);
       };
       card.querySelector(".name").oninput = e => save({name: e.target.value});
       card.querySelector(".url").oninput = e => save({base_url: e.target.value}, 700);
       card.querySelector(".key").oninput = e => { if(e.target.value.trim().length >= 8) save({api_key: e.target.value.trim()}, 700); };
       card.querySelector(".px").onchange = e => save({use_proxy: e.target.checked}, 0);
       card.querySelector(".rm").onclick = async () => {
-        if(!confirm(`Remove ${card.querySelector(".name").value}?`)) return;
-        clearTimeout(provTimers[p.id]); delete provPending[p.id];   // a late save must not bring it back
+        const jobs = usedFor(p.id), to = S.cfg.has_key ? "Groq, an online service" : "";
+        if(!confirm(`Remove ${card.querySelector(".name").value}?` + (jobs.length ? `\n\nIt does now: ${jobs.join(", ")}.\n` + (to ? `After this, ${to}, does it and gets that data.` : "After this, nothing does it until you choose another service.") : "")
+          + (S.cfg.screen_provider === p.id ? "\n\nIt also reads the screen: that stops until you choose another service for it." : ""))) return;
+        clearTimeout(provTimers[p.id]); delete provPending[p.id]; delete provFlush[p.id];   // a late save must not bring it back
         const r = await api("remove_provider", {id: p.id});
         if(r.ok){ S.cfg = r.config; renderServices(); } else toast("error", r.error || "Could not remove it.");
       };
@@ -4223,13 +4335,17 @@ function renderServices(){
   if(!S.cfg) return;
   renderProviders(); renderAssign(); renderSttMode(); renderGroq(); renderOverview(); renderLlm();
 }
+const svcKey = () => { const c = S.cfg || {}; return ["stt", "tr", "ans"].map(t => c[t + "_provider"] + "/" + c[t + "_model"]).join() + c.local_model + c.llm_model; };
 function renderOverview(){
   const c = S.cfg, T = c.tasks || {}, box = $("#svcOverview");
   const unused = ["stt", "tr", "ans"].map(t => T[t]).filter(r => r && r.used === false);   // only parts that are off need it
   const rows = ["stt", "tr", "ans"].map(t => T[t]).filter(r => r && r.used !== false);
   const bad = rows.filter(r => !r.ok);
   let h = bad.length ? `<div class="ov-head bad">${icon("alert")}Not ready yet — ${bad.length === 1 ? "one task needs" : bad.length + " tasks need"} a service<span class="sub">Groq (free) or any other service</span></div>`
-                     : `<div class="ov-head ok">${icon("check")}Ready — every part you use has a service</div>`;
+    // (6.44) "Ready" only when the service really answered: a saved key can be wrong or out of reach
+    : S.net && S.net.ok === false ? `<div class="ov-head bad">${icon("alert")}Not working yet<span class="sub">${esc((S.net.name || "The service") + ": " + (S.net.error || "no answer"))}</span></div>`
+    : S.net && S.net.ok === true || S.testedKey === svcKey() ? `<div class="ov-head ok">${icon("check")}Ready — every part you use has a service</div>`
+    : `<div class="ov-head">${icon("info")}A service is set for every part — press Test all parts to check it</div>`;
   const one = rows.length >= 2 && rows.every(r => r.ok && !r.fallback && r.service === rows[0].service && !r.model);
   if(one){
     h += `<div class="ov-row ok">${icon("check")}<span class="t">All tasks</span><span class="s"><b>${esc(rows[0].service)}</b> <small>· automatic</small></span>${rows[0].backup ? `<span class="schip">+ Groq backup</span>` : ""}</div>`;
@@ -4519,7 +4635,8 @@ function renderLocal(){
     const ev = b.every ? b.every / 1000 : 0;
     h += row(!!b.every, "Live text while speaking", b.every ? `<span class="badge-local">LOCAL · every ${ev} s</span><div class="m">${esc(b.quick)} s per update · ${esc(b.device || "")}</div>` : `<div class="m">${esc(b.quick)} s per update — too slow here</div>`);
     h += row(b.final_ok, "Final text of each sentence", `<div class="m">${esc(b.final)} s per sentence${b.final_ok ? "" : " — keep an online service (Groq) for the final text"}</div>`);
-    h += row(false, "Translation & answers", `<div class="m">Not possible offline — Groq (or another service) keeps doing this.</div>`);
+    const llmBoth = c.tr_provider === "llm" && c.ans_provider === "llm";
+    h += row(llmBoth, "Translation & answers", `<div class="m">${llmBoth ? "On this computer too, with your local AI model." : "Not done by this model: your service does it, or a <b>Local AI model</b> (below) for working offline."}</div>`);
     if(b.heard) h += `<div class="cap m"><div>Test sentence: “What is the difference between OSPF and EIGRP?” — it heard: <span class="heard">“${esc(b.heard)}”</span>${b.match != null ? ` (${Math.round(b.match * 100)}% right)` : ""}</div></div>`;
     (b.notes || []).forEach(n => h += `<div class="cap no">${icon("alert")}<div>${esc(n)}</div></div>`);
     h += `<div class="verdict ${["good", "ok", "slow", "bad"].includes(b.level) ? b.level : ""}">${icon(b.level === "bad" || b.level === "slow" ? "alert" : "check")} ${esc(b.text)}${b.smaller && (b.level === "bad" || b.level === "slow") ? ` <button class="btn sm primary" id="getSmaller">${icon("down")}Download ${esc(b.smaller)}</button>` : ""}</div>`;
@@ -4532,7 +4649,9 @@ function renderLocal(){
   const gs = box.querySelector("#getSmaller");
   if(gs) gs.onclick = () => { $("#localCatalog").value = b.smaller; $("#localDl").click(); };
   box.querySelectorAll("#localRole [data-val]").forEach(btn => btn.onclick = async () => {
-    const r = await api("local_use", {role: btn.dataset.val});
+    if(localRole() === "all" && btn.dataset.val !== "all" && S.cfg.has_key &&
+       !confirm("Now all sound stays on this computer.\n\nAfter this change the sound of the meeting is sent to Groq, an online service, for the " + (btn.dataset.val === "preview" ? "final text" : "text") + ". Continue?")) return;
+    const r = await alsoSave(api("local_use", {role: btn.dataset.val}));
     if(r.ok){ S.cfg = r.config; applyLocalState(r); renderAssign(); renderSttMode(); renderRates(); }
     else toast("error", r.error || "Could not change it. Look at Setup › Log for the reason.");
   });
@@ -4619,7 +4738,9 @@ $("#localDl").onclick = async () => {
 $("#localDlCancel").onclick = () => api("local_download", {cancel: true});
 $("#localFolder").onclick = async () => { const r = await api("local_open_folder"); if(!r.ok) toast("error", r.error || "Could not open it."); };
 $("#localDelete").onclick = async () => {
-  const c = S.cfg; if(!confirm(`Delete the model files of "${basename(c.local_model)}" from this computer?`)) return;
+  const c = S.cfg; if(!confirm(`Delete the model files of "${basename(c.local_model)}" from this computer?` + (localRole() === "all" ?
+    c.has_key ? "\n\nIt writes all sound now. After this, the sound of the meeting is sent to Groq, an online service."
+              : "\n\nIt writes all sound now. After this, nothing writes it until you choose another service." : ""))) return;
   const r = await api("local_delete", {path: c.local_model});
   if(r.ok){ S.cfg = r.config; applyLocalState(r); renderAssign(); renderSttMode(); } else toast("error", r.error);
 };
@@ -4673,7 +4794,7 @@ for(const t of ["stt", "tr", "ans"]){
       return;
     }
     else if(pid === "local"){
-      api("local_use", {role: "all"}).then(r => { if(r.ok){ S.cfg = r.config; applyLocalState(r); renderAssign(); renderSttMode(); } else toast("error", r.error); });
+      alsoSave(api("local_use", {role: "all"})).then(r => { if(r.ok){ S.cfg = r.config; applyLocalState(r); renderAssign(); renderSttMode(); } else toast("error", r.error); });
       return;
     }
     else if(pid !== "groq"){   // suggest a model from the service's list
@@ -4690,15 +4811,11 @@ $("#testAll").onclick = async () => {
   const b = $("#testAll"), box = $("#testResults");
   b.disabled = true; b.querySelector("span:last-child").textContent = "Testing…";
   box.innerHTML = `<div class="trow"><span class="spinner"></span><span>Running each part once with the service you chose…</span></div>`;
-  clearTimeout(saveTimer);
-  if(Object.keys(pendingSave).length){
-    const body = pendingSave; pendingSave = {};
-    const sr = await api("save_config", body);
-    if(sr.ok) S.cfg = sr.config; else { pendingSave = Object.assign({}, body, pendingSave); queueSave({}); }
-  }
+  await settingsReady();
   const r = await api("test_services");
   b.disabled = false; b.querySelector("span:last-child").textContent = "Test all parts";
   if(!r.ok){ box.innerHTML = ""; return toast("error", r.error || "Test failed."); }
+  S.testedKey = r.results.length && r.results.every(x => x.ok) ? svcKey() : ""; renderOverview();     // (services on this computer have no connection to show)
   box.innerHTML = r.results.map(x => `<div class="trow ${x.ok ? "ok" : "bad"}">${icon(x.ok ? "check" : "alert")}<div>
       <b>${esc(x.label)} — ${esc(x.service)}${x.model ? " · " + esc(x.model) : ""}</b>
       <span class="sub">${esc(x.ok ? x.detail || "Works." : x.error || "Failed.")}</span></div></div>`).join("");
@@ -4960,7 +5077,7 @@ document.addEventListener("keydown", ev => {
      && !document.activeElement.closest(".modal, .drawer, .toolpop, .helppop, .toast")){
     ev.preventDefault(); document.activeElement.blur();   // (during a meeting Space never presses Pause or Stop)
   }
-  else if(ev.key === "Escape"){ if(!$("#hideModal").hidden) closeHideAsk(false); else if(!$("#toolPop").hidden) $("#toolPop").hidden = true; else if(!$("#toolModal").hidden) closeTool(); else if(!$("#helpPop").hidden) $("#helpPop").hidden = true; else if(!$("#brModal").hidden) closeBrowser(); else if(!$("#sumModal").hidden) $("#sumModal").hidden = true; else if(!$("#voiceModal").hidden) vmClose(); else if($("#drawer").getAttribute("aria-hidden") === "true" && document.body.classList.contains("focus")) setFocus(false); else closeDrawer(); hideSel(); }
+  else if(ev.key === "Escape"){ if(!$("#hideModal").hidden) closeHideAsk(false); else if(!$("#toolPop").hidden) $("#toolPop").hidden = true; else if(!$("#toolModal").hidden) closeTool(); else if(!$("#helpPop").hidden) $("#helpPop").hidden = true; else if(!$("#brModal").hidden) closeBrowser(); else if(!$("#sumModal").hidden) $("#sumModal").hidden = true; else if(!$("#voiceModal").hidden) vmClose(); else if(!$("#findModal").hidden) $("#findModal").hidden = true; else if($("#drawer").getAttribute("aria-hidden") === "true" && document.body.classList.contains("focus")) setFocus(false); else closeDrawer(); hideSel(); }
   else if((ev.ctrlKey || ev.metaKey) && !ev.altKey && (ev.code === "Comma" || ev.key === ",")){ ev.preventDefault(); openDrawer(); }
   else if((ev.ctrlKey || ev.metaKey) && !ev.altKey && (["Equal", "Minus", "NumpadAdd", "NumpadSubtract"].includes(ev.code) || ev.key === "=" || ev.key === "+" || ev.key === "-")){
     ev.preventDefault();
@@ -4996,7 +5113,16 @@ $("#toolModal").onmousedown = ev => { toolDown = ev.target; };
 $("#toolModal").onclick = ev => { if(ev.target.id === "toolModal" && toolDown === ev.target) closeTool(); };   // a text selection that ends outside the card does not close it
 
 /* the tools menu */
-$("#toolsBtn").onclick = ev => { ev.stopPropagation(); renderToolBtns(); $("#toolPop").hidden = !$("#toolPop").hidden; };
+$("#toolsBtn").onclick = ev => { ev.stopPropagation(); renderToolBtns(); const p = $("#toolPop"); p.hidden = !p.hidden; if(!p.hidden) placeTools(); };
+/* (6.44) in a small window the last tools were below the edge: the menu fits the window, and opens upwards when there is more room */
+function placeTools(){
+  const p = $("#toolPop"), b = $("#toolsBtn").getBoundingClientRect(), below = innerHeight - b.bottom - 14, above = b.top - 14;
+  const up = below < Math.min(p.scrollHeight, 420) && above > below;
+  p.style.position = "fixed"; p.style.right = Math.max(8, innerWidth - b.right - 4) + "px";
+  p.style.top = up ? "auto" : b.bottom + 6 + "px"; p.style.bottom = up ? innerHeight - b.top + 6 + "px" : "auto";
+  p.style.maxHeight = Math.max(160, up ? above : below) + "px"; p.scrollTop = 0;
+}
+addEventListener("resize", () => { if(!$("#toolPop").hidden) placeTools(); });
 document.addEventListener("click", ev => { if(!$("#toolPop").hidden && !ev.target.closest("#toolPop")) $("#toolPop").hidden = true; });
 const TOOL_RUN = {notes: () => openFullNotes(false), jobprep: () => openJobPrep(), practice: () => openPractice(), coach: () => openNotes(), screen: () => openScreen(), say: () => openSay(), feedback: () => openFeedback(false), search: () => openSearch(), export: () => openExport()};
 $$("#toolPop [data-tool]").forEach(b => b.onclick = () => { $("#toolPop").hidden = true; TOOL_RUN[b.dataset.tool](); });
@@ -5306,7 +5432,7 @@ function statTiles(st){
 }
 async function openFeedback(again){
   if(!featOn("after")) return toast("info", FEATS.find(f => f[0] === "after")[1] + " is turned off. Turn it on in Setup › Features.");
-  if(!again && S.feedback && !S.fbBusy){ showFeedback({state: "done", text: S.feedback}); return; }
+  if(!again && S.feedback && !S.fbBusy && S.entries.size - (S.fbLines ?? S.entries.size) < 5){ showFeedback({state: "done", text: S.feedback}); return; }
   if(S.fbBusy){ showFeedback(S.fbLast || {state: "working", note: "Working…"}); return; }
   S.fbBusy = true; S.fbLast = null;
   showFeedback({state: "working", note: "Starting…"});
@@ -5334,7 +5460,7 @@ function onFeedback(m){
   if(m.session_file && S.sessionFile && m.session_file !== S.sessionFile) return;
   if(m.state === "working") S.fbScores = {};
   if(m.stats) S.fbStats = m.stats;
-  if(m.state === "done") S.feedback = m.text;
+  if(m.state === "done"){ S.feedback = m.text; S.fbLines = S.entries.size; }
   if(["done", "error"].includes(m.state)) S.fbBusy = false;
   S.fbLast = m;
   if(TM.kind === "feedback") showFeedback(m);
@@ -5364,11 +5490,15 @@ function openJobPrep(){
   openTool("jobprep", "Prepare for the job", "list");
   $("#toolBody").innerHTML = `<div class="field"><label for="jpAd">Paste the job advert</label>
     <textarea class="input" id="jpAd" rows="7" maxlength="8000" placeholder="Job title, tasks, requirements …"></textarea>
-    <div class="help">It uses your background (Setup › Meeting › About me). The advert is also kept, so the answers in the meeting stress the experience it asks for.</div></div>
+    <div class="help">It uses your background (Setup › Answers › About you). The advert is also kept, so the answers in the meeting stress the experience it asks for.</div></div>
     <div class="input-row"><button class="btn primary" id="jpGo">${icon("sparkles")}Write the sheet</button></div><div id="jpOut" style="margin-top:12px"></div>`;
   $("#jpAd").value = (S.cfg && S.cfg.job_ad) || "";
   $("#toolNote").innerHTML = ""; toolActions([]);
-  let busy = false, last = "";
+  let busy = false;
+  const show = () => {
+    $("#jpOut").innerHTML = `<div ${rtlAttr()} class="rtl-text">${mdLite(S.jpText)}</div>`;
+    toolActions([{icon: "copy", text: "Copy", run: () => copyText(S.jpText, "The sheet was copied.")}]);
+  };
   const jtok = S.jpTok = (S.jpTok || 0) + 1;
   $("#jpGo").onclick = async () => {
     if(busy) return;
@@ -5379,13 +5509,13 @@ function openJobPrep(){
     $("#toolNote").innerHTML = `<span class="spinner"></span>Writing…`; $("#jpOut").innerHTML = "";
     const r = await api("job_prep", {ad});
     busy = false;
-    if(TM.kind !== "jobprep" || S.jpTok !== jtok) return;
+    if(r.ok && typeof r.text === "string") S.jpText = r.text;         // (6.44) kept, also when the window was closed meanwhile
+    if(TM.kind !== "jobprep" || S.jpTok !== jtok){ if(r.ok) toast("ok", "The sheet is ready — Tools › Prepare for the job."); return; }
     $("#jpGo").disabled = false; $("#toolNote").innerHTML = "";
     if(!r.ok){ $("#toolNote").innerHTML = `${icon("alert")}${esc(r.error || "It failed.")}`; return; }
-    last = typeof r.text === "string" ? r.text : "";
-    $("#jpOut").innerHTML = `<div ${rtlAttr()} class="rtl-text">${mdLite(last)}</div>`;
-    toolActions([{icon: "copy", text: "Copy", run: () => copyText(last, "The sheet was copied.")}]);
+    show();
   };
+  if(S.jpText) show();
 }
 
 /* practice interview */
@@ -5558,8 +5688,8 @@ function openSay(){
   if(!featOn("answers")) return toast("info", FEATS.find(f => f[0] === "answers")[1] + " is turned off. Turn it on in Setup › Features.");
   const c = S.cfg || {}, codes = [...new Set([c.answer_language !== "same" ? c.answer_language : null, ...(c.languages || [])].filter(Boolean))];
   openTool("say", "Help me say", "edit");
-  $("#toolBody").innerHTML = `<div class="field"><label for="sayText">What do you want to say? Write it roughly, in any language.</label>
-    <textarea class="input" id="sayText" rows="4" maxlength="800" placeholder="e.g. I have worked with OSPF for five years and set up the whole network at my last company."></textarea></div>
+  $("#toolBody").innerHTML = `<div class="field"><label for="hmText">What do you want to say? Write it roughly, in any language.</label>
+    <textarea class="input" id="hmText" rows="4" maxlength="800" placeholder="e.g. I have worked with OSPF for five years and set up the whole network at my last company."></textarea></div>
     <div class="input-row" style="align-items:center;flex-wrap:wrap">
       <select class="input select" id="sayLang" style="width:auto" aria-label="Language">${'<option value="">Automatic language</option>' + codes.map(x => `<option value="${esc(x)}">${esc(langName(x))}</option>`).join("")}</select>
       <select class="input select" id="sayTone" style="width:auto" aria-label="Tone">${TONES.map(t => `<option value="${t[0]}">${t[1]}</option>`).join("")}</select>
@@ -5567,20 +5697,23 @@ function openSay(){
       <span class="help">Ctrl+Enter</span></div>
     <div id="sayOut"></div>`;
   $("#toolNote").innerHTML = ""; toolActions([]);
+  $("#hmText").value = S.hmDraft || "";
+  $("#hmText").oninput = () => { S.hmDraft = $("#hmText").value; };       // (Esc by accident keeps what was typed)
+  let seq = 0;
   const go = async () => {
-    const text = $("#sayText").value.trim(); if(!text) return $("#sayText").focus();
-    const b = $("#sayGo"); b.disabled = true; $("#sayOut").innerHTML = `<div class="help"><span class="spinner"></span> Writing…</div>`;
+    const text = $("#hmText").value.trim(); if(!text) return $("#hmText").focus();
+    const my = ++seq, b = $("#sayGo"); b.disabled = true; $("#sayOut").innerHTML = `<div class="help"><span class="spinner"></span> Writing…</div>`;
     const r = await api("say", {text, lang: $("#sayLang").value, tone: $("#sayTone").value});
-    if(TM.kind !== "say") return;
+    if(TM.kind !== "say" || my !== seq || !b.isConnected) return;    // (an older answer never replaces a newer one)
     b.disabled = false;
     if(!r.ok){ $("#sayOut").innerHTML = `<div class="result bad">${icon("alert")}<span>${esc(r.error || "It failed.")}</span></div>`; return; }
     $("#sayOut").innerHTML = `<div class="say-out"><div class="say-text" dir="auto">${esc(r.text)}</div>${r.meaning ? `<div class="say-meaning" ${rtlAttr()}>${esc(r.meaning)}</div>` : ""}
-      <div style="margin-top:8px"><button class="btn sm" id="sayCopy">${icon("copy")}Copy</button></div></div>`;
-    $("#sayCopy").onclick = () => copyText(r.text, "Copied.");
+      <div style="margin-top:8px"><button class="btn sm" id="hmCopy">${icon("copy")}Copy</button></div></div>`;
+    $("#hmCopy").onclick = () => copyText(r.text, "Copied.");
   };
   $("#sayGo").onclick = go;
-  $("#sayText").onkeydown = ev => { if(ev.key === "Enter" && (ev.ctrlKey || ev.metaKey)){ ev.preventDefault(); go(); } };
-  setTimeout(() => $("#sayText").focus(), 0);
+  $("#hmText").onkeydown = ev => { if(ev.key === "Enter" && (ev.ctrlKey || ev.metaKey)){ ev.preventDefault(); go(); } };
+  setTimeout(() => $("#hmText").focus(), 0);
 }
 
 /* search in past meetings */
@@ -5607,7 +5740,7 @@ function openSearch(){
     const words = q.toLowerCase().split(/\s+/).filter(w => w.length >= 2).map(w => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
     const hl = t => { t = String(t); if(!words.length) return esc(t); try{ return t.split(new RegExp("(" + words.join("|") + ")", "gi")).map((p, i) => i % 2 ? "<mark>" + esc(p) + "</mark>" : esc(p)).join(""); }catch{ return esc(t); } };
     const span = days ? DAYS.find(d => +d[0] === days)[1].toLowerCase() : "all time";
-    let h = `<div class="help" style="margin-bottom:8px">${r.matches.length} result${r.matches.length === 1 ? "" : "s"} in ${r.checked} saved meeting${r.checked === 1 ? "" : "s"} (${esc(span)}).</div>`;
+    let h = `<div class="help" style="margin-bottom:8px">${r.matches.length} result${r.matches.length === 1 ? "" : "s"} in ${r.checked} saved meeting${r.checked === 1 ? "" : "s"} (${esc(span)}).${r.more ? " Only the best and newest are shown; older meetings may hold more: write another word to narrow it." : ""}</div>`;
     if(r.answer) h += `<div class="sr-answer" ${rtlAttr()}>${mdLite(r.answer)}</div>`;
     else if(ask && r.answer_error) h += `<div class="result bad">${icon("alert")}<span>${esc(r.answer_error)}</span></div>`;
     h += r.matches.map(m => `<div class="sr-hit"><div class="sr-meta" dir="ltr">${esc(m.date)}${m.time ? " · " + esc(m.time) : ""} · ${esc(m.who)}</div><div class="sr-text" dir="auto">${hl(m.text)}</div></div>`).join("");
@@ -5700,7 +5833,9 @@ function renderScreenRow(){
   const sel = $("#scrProv"), provs = (c.providers || []).filter(p => p.kind !== "live");
   const html = `<option value="">Automatic</option><option value="groq">Groq</option>` + provs.map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join("");
   if(sel.dataset.filled !== html){ sel.innerHTML = html; sel.dataset.filled = html; }
-  if(document.activeElement !== sel) sel.value = [...sel.options].some(o => o.value === c.screen_provider) ? c.screen_provider : "";
+  if(c.screen_provider && ![...sel.options].some(o => o.value === c.screen_provider))       // (6.44: a removed service is not "automatic")
+    sel.add(new Option("Removed service — choose another", c.screen_provider));
+  if(document.activeElement !== sel) sel.value = c.screen_provider || "";
 }
 function renderHide(){
   const c = S.cfg; if(!c) return;

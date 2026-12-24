@@ -1,4 +1,4 @@
-# Meeting Assistant — User Guide (version 6.43)
+# Meeting Assistant — User Guide (version 6.44)
 
 ## Version 6.43: TinyASR, a light local model (very good for Persian)
 
@@ -56,7 +56,7 @@ For when you only want answers to questions on your screen, and no meeting is li
 
 ## Version 6.36: read only the part of the screen you want
 
-- **What is read** (Setup › Services › Reading the screen): the whole screen, only the window in front, an area you draw each time, or an area you draw once and then the same area every time.
+- **What is read** (chosen in Tools › Read my screen): the whole screen, only the window in front, an area you draw each time, or an area you draw once and then the same area every time.
 - **Drawing an area**: the screen turns darker; drag a box around the question with the mouse. Inside the box it stays bright. **Esc** or a right click cancels, and nothing is read. If you do nothing for 60 seconds it closes by itself.
 - **Shift+F3** (or **New area** in the Read my screen window) always lets you draw a new area.
 - A small area is sent twice as big, so small letters are read better.
@@ -70,7 +70,7 @@ For when you only want answers to questions on your screen, and no meeting is li
 - **The answer you read stays.** A new question waits in a yellow bar while your mouse is on the answer, while you speak, and for 30 seconds while you read it silently. Press **Space** (or click the bar) to see it at once.
 - **The coach is two short lines** while an answer is shown (its state, and its warning, your time or its tip), so the answer never jumps. **Details** opens the rest; **Ask F4** asks it. The waiting question sits in the answer's header.
 - **F9 during a meeting: press it twice** to stop (the Stop button stops at once).
-- The mode (Meeting / In person / Video) is chosen before Start; during a meeting the switch is hidden.
+- The mode (Meeting / In person / Video / Screen) is chosen before Start; during a meeting the switch is hidden.
 - After Stop: **Summary · How did I do? · Export**. After a restart: **Open the last meeting** on the start screen.
 - A part turned off in Setup › Features takes no key and shows no settings; "Translation while they speak: Sentence end" sends nothing while they speak, with every service.
 - Stop keeps writing the last sentences when a service is slow; "Continue last" is always the newest meeting.
@@ -81,7 +81,7 @@ For when you only want answers to questions on your screen, and no meeting is li
 - **Read my screen** happens only when you press it (or F3). When they mention the screen, a message offers the button.
 - Your API keys are saved encrypted for your Windows user.
 - A sentence goes to your next speech-to-text service when the first has a problem.
-- Keys from any program: Setup › Display › Ctrl + Alt, Ctrl + Alt + Shift (AltGr keyboards) or Off.
+- Keys from any program: Setup › Keys (one switch turns them all on or off; each key can be changed there).
 - Meeting reminder: Teams in a web browser; your own words for window titles in Setup › Meeting.
 
 ## Version 6.33: install it like any program
@@ -236,7 +236,7 @@ In subtitle mode:
 - While you practise, suggested answers and the coach are muted. If a meeting is running, the practice lines are also in its transcript, so stop the meeting when you finish.
 - **Prepare for the job**: paste the job advert in Setup › "Job advert" (or Tools › Prepare for the job). You get what they look for and likely questions. The advert is also used in answers and by the coach.
 - **Scores in the review**: bars for clarity, structure, depth, proof and follow-up, and the most useful fixes. Turn off with Setup › "Scores in the review".
-- **Read the screen by itself** (off by default): Setup › "Read the screen by itself".
+- The screen is read only when you ask for it (the earlier "Read the screen by itself" was removed).
 - **Overlay**: Ctrl+Alt+S read the screen, Ctrl+Alt+A answer now, Ctrl+Alt+H ask the coach.
 
 ## Version 6.8: quieter, movable, hidden overlay
@@ -252,7 +252,7 @@ In subtitle mode:
 - **Overlay**: press the **Overlay** button or **Ctrl+Alt+O** (from any program). The program minimizes and a see-through rectangle stays on top of everything with only the other side's words (with translation) and the answer. The mouse and keyboard work on the program under it as if it were not there. Press **Ctrl+Alt+O** again to come back.
 - While it is on: **Ctrl+Alt+↑ / ↓** scroll a long answer, **Ctrl+Alt+← / →** earlier or newer answer.
 - Setup › Display: how see-through it is and whether it sits at the top or the bottom of the screen.
-- The overlay is an Edge window, so screen sharing can see it. If the key is used by another program, use the button.
+- The overlay is hidden from screen sharing (Setup › Display › "Hide the overlay from screen sharing", on by default; Windows 10 version 2004 or newer). Check it once with a second device before you rely on it. If the key is used by another program, use the button.
 - **Type of meeting › Language or oral exam (IELTS, TOEFL, level test)**: suggested answers at your level (write it in Answer style, for example "B2"), answer first, then reason and example. The coach watches length and fluency.
 - **Type of meeting › Client, sales or negotiation call.**
 
@@ -263,14 +263,14 @@ In subtitle mode:
 - **The coach remembers** the meeting: facts you said, topics, promises, people, what went well, what is open. If you contradict something you said before, a warning appears. Open the notes: tools menu › **Coach notes**. They are saved with the meeting.
 - **Preparation**: when you press Start, the coach reads your CV and the meeting text and writes key messages, strengths, risks and questions to ask them (in Coach notes).
 - **F4** = "what should I do or say now?". Or click **Ask coach** and type your own question. F4 with Alt or Ctrl does nothing.
-- The coach changes with the meeting type (interview, work meeting, lecture). Turn it off in Setup › Meeting.
+- The coach changes with the meeting type (interview, work meeting, lecture). Turn it off in Setup › Features › Coach.
 - Cost: one small request about every 45 seconds, only when nothing else is being written.
 
 ## Version 6.5: the program knows what is happening
 
 - **Interview situation card** (above the suggested answer): the live state (they are asking, you are answering with a timer, the answer is being written, your turn), the stage of the interview, the topic, the level of the questions (1-5, with an arrow if it goes up or down), a sign "Going well / Steady / Needs care", and one short tip in your language.
 - **Question asked again**: if they ask the same question again after your answer, the line shows "Asked again" and the new suggested answer is written to fix the earlier one (direct answer first, then one example). It also sees what you said the first time.
-- The card costs one small request about every 30 seconds and only when nothing else is being written. Turn it off in Setup › Meeting.
+- The card costs one small request about every 45 seconds and only when nothing else is being written. Turn it off in Setup › Features › Coach.
 
 ## Version 6.4: an interview with only Start
 
@@ -305,7 +305,7 @@ New optional tools. Nothing that worked before changes.
 
 ### Modes and glossary (Setup, Meeting tab)
 1. Pick a **Type of meeting** (General, Technical interview, HR / behavioural interview, Work meeting, Lecture / class) to fill in a good style. You can still change everything.
-2. In **Glossary** write one technical word per line (up to 60). They help speech recognition and are spelled
+2. In **Technical words** write one technical word per line (up to 60). They help speech recognition and are spelled
    correctly in the transcript. Words of one or two letters, and words that are all lower case, are left alone.
 
 ### Speaker separation
@@ -341,7 +341,7 @@ With Deepgram live, turn on "Tell the other speakers apart" (Setup, Meeting tab)
 6. The numbers are estimates. Check the licence on the model's Hugging Face page.
 
 ### Hide from screen sharing
-1. Install the optional package: `pip install pywebview` (the exe build includes it when it is installed).
+1. Turn on Setup › Display › "Hide this window from screen sharing", then close the program and open it again. (Only when you run it from its source: `pip install pywebview` first.)
 2. Setup, Display tab: turn on **Hide this window from screen sharing**, then restart the program.
 3. Look at the pill at the top: the pill "Hidden from screen sharing" means it worked; red "NOT hidden" means it did not.
 4. Test with a real share (for example a second Zoom meeting) before you rely on it.
@@ -706,7 +706,7 @@ Next to the exe file you see only this one folder. Files from previous versions 
 
 2. Building the exe no longer creates a log file.
 
-3. Your own lines are also translated by default. In practice mode (when you ask the questions yourself) they are always translated. This option is in this part of the settings:
+3. Your own lines are not translated by default; you can turn it on. In practice mode (when you ask the questions yourself) they are always translated. This option is in this part of the settings:
 
 ```
 Setup
@@ -764,7 +764,7 @@ This version is the result of three rounds of strict review of the whole app (sp
 
 ## What was added in version 5.4
 
-1. The services section is reorganized: overall status at the top, then three numbered steps, and optional sections collapsed at the bottom. Each service has a colored status label.
+1. The services section is reorganized: overall status at the top, then two numbered steps, and optional sections collapsed at the bottom. Each service has a colored status label.
 
 2. Groq is no longer required. If another service does all the tasks, the app works without a Groq key too.
 
@@ -1003,7 +1003,7 @@ API key
 The key is saved automatically and the connection is tested automatically. When the box at the top of the page turns green and you see this text, the app is ready:
 
 ```
-Ready — every task has a service
+Ready — every part you use has a service
 ```
 
 Instead of Groq, you can also add any other service (section four).
@@ -1018,7 +1018,7 @@ Click this button at the top of the window:
 Setup
 ```
 
-All changes are saved automatically, and no save button is needed. The settings have five sections.
+All changes are saved automatically, and no save button is needed. The settings have eight tabs: Features, Meeting, Answers, Audio, Services, Display, Keys and Log.
 
 ### Section one
 
@@ -1050,7 +1050,7 @@ Answers
 About you
 ```
 
-3. Choose the answer engine:
+3. Choose the answer speed:
 
 ```
 Fastest
@@ -1103,7 +1103,7 @@ A box shows which service does each of the three tasks (speech to text, translat
 - Green means it is ready.
 - Orange means that task does not have a service yet, and the reason is written right there.
 
-Until all rows are green, the meeting does not start, and the app tells you exactly what is missing.
+Until every part you use in the meeting has a service, the meeting does not start, and the app tells you exactly what is missing.
 
 #### Step 1: Your services
 
@@ -1221,7 +1221,7 @@ Test all parts
 
 #### Optional sections (bottom of the page)
 
-There are three collapsed boxes that open with a click:
+There are four collapsed boxes (Local model, Local AI model, Speed and token use, Network) that open with a click:
 
 ```
 Local model
@@ -1405,7 +1405,7 @@ If Deepgram disconnects or runs out of credit, the app continues by itself with 
 
 ## Local model (speech to text on the computer itself)
 
-With the local model, audio is not sent to the internet; it is turned into text right there on the computer. That is why the text is written very fast and word by word, and there is no quota. Translations and answers still come from Groq (or the other service you chose), so they still need the internet — and, if services are blocked in your country, your VPN.
+With the local model, audio is not sent to the internet; it is turned into text right there on the computer. That is why the text is written very fast and word by word, and there is no quota. Translations and answers still come from your online service, unless you also set up a Local AI model (Setup › Services).
 
 This is in this part of the settings:
 
@@ -1707,7 +1707,7 @@ A−
 A+
 ```
 
-8. At the end, press F9 again. The meeting text is saved automatically.
+8. At the end, press F9 twice. The meeting text is saved automatically.
 
 9. If you later want to continue the same meeting, press these keys together, or click the Continue last button:
 
@@ -1795,7 +1795,7 @@ Answer this
 Summary
 ```
 
-2. A window opens and the summary is written in your language, in four parts:
+2. A window opens and the summary is written in your language, in five parts (summary, questions, key points, decisions, action items):
 
 - Summary
 - Questions that were asked, and what you answered

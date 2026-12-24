@@ -47,7 +47,9 @@ def test_new_settings_are_checked(app):
     c = app.sanitize({"meeting_mode": "nope", "screen_delay": "9", "search_days": "5", "glossary": "x" * 9000,
                       "screen_provider": "../../evil"})
     assert c["meeting_mode"] == "general" and c["screen_delay"] == "3" and c["search_days"] == "90"
-    assert len(c["glossary"]) == 3000 and c["screen_provider"] == ""
+    assert len(c["glossary"]) == 3000
+    # cleaned, but not turned into "" (automatic): an unknown service is refused, and no picture goes to another one (6.44)
+    assert c["screen_provider"] == "evil"
     assert "about_file" in app.INTERNAL_KEYS
 
 
@@ -870,7 +872,7 @@ def test_repeat_is_never_skipped_and_reaches_the_prompt(app):
     eng.__dict__.pop("_answer", None)                            # use the real _answer
     seen = {}
 
-    def fake_chat(chain, messages, max_tokens, temperature, on_text):
+    def fake_chat(chain, messages, max_tokens, temperature, on_text, **_k):
         seen["user"] = messages[-1]["content"]
         seen["system"] = messages[0]["content"]
         return "NO_REPLY"

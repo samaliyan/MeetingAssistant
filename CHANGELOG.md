@@ -2,6 +2,52 @@
 
 All notable changes. The full user guide is in [Guide-EN.md](Guide-EN.md) and [Guide-FA.md](Guide-FA.md).
 
+## [6.44]
+
+A strict check of the whole program by four independent reviewers, and what it found.
+
+**Nothing that was said is lost any more**
+- A rejected key, a service that refuses a sentence, or a connection that is away for more than two minutes no longer
+  throws sentences away: another service writes them, or they are kept for 15 minutes and written when one works again
+  (for example after a new key is saved).
+- A failed translation is tried again by itself for about five minutes; the line also has **Try again**.
+- Changing the mode during a meeting while a sound device is busy no longer leaves the meeting without any sound.
+
+**Answers**
+- A service that takes a question and stays silent no longer delays the answer by about 50 seconds: after 10 seconds
+  (18 for services other than Groq) the next model answers, and the silent one rests.
+- When the answer to the newest question fails, that is said right above the older answer still on screen.
+- **Answer now** (F2, Ctrl+Alt+A) shows the answer you asked for at once, not behind "New question".
+- In person: sentences end sooner (answers about half a second earlier), your own sentences are no longer taken for the
+  other person's with a live service, and an answer no longer starts in the middle of their question.
+
+**Sound, text and pictures go only where you chose**
+- With a local model chosen, the microphone went to Groq first as soon as a key was there. Now the local model does both
+  sides, and Groq helps only while "Use Groq as a backup" is on. With the backup off, Groq never steps in.
+- "The window in front" no longer reads and sends the whole screen when no window is in front. A picture goes only to the
+  service chosen for it, also when that one was removed or changed while the box was drawn.
+- Start waits until your last change in Setup is saved: Start pressed right after choosing Screen could open the microphone.
+- Removing a service, or no longer using the local model for all sound, says first who gets the data afterwards.
+
+**Files and search**
+- "Meeting saved" is only said when it is true; the copy for Continue is written again after a full disk, also in silence.
+- Search stops at the newest meetings that fill the list (much faster for common words) and shows the text around the word.
+
+**The window**
+- **Help me say works again** (its button did nothing).
+- The see-through window says when the meeting is paused, or a service or the connection has a problem.
+- "Ready" in Setup › Services appears only when the service really answered.
+- Example buttons (Cisco, Technical …) no longer erase your own text for good: **Bring my text back**.
+- A summary or review written in the middle of the meeting is written again when more was said; the "Prepare for the job"
+  sheet and the text in "Help me say" are kept when the window is closed.
+- Focus in Video mode no longer shows an empty window; the coach's details are no longer cut off; renaming a speaker in a
+  very long meeting is quick; windows keep the keyboard inside and Esc closes the right one.
+- In a small window or with large text the Tools menu fits the window and all eight Setup tabs can be seen; a tab opens at its top.
+- Setup › Meeting starts with the languages, Setup › Answers with "About you". Help (?) links to the full guide.
+- Screen mode starts with only a service for "Reading the screen", and says when to try again after a limit.
+- The guides and the README were corrected where they no longer matched the program, and say what is sent to which service.
+- The teaching tip ("select words in a line …") no longer appears in the overlay, where it pushed the answer down.
+
 ## [6.43]
 
 **TinyASR: light speech to text on your own computer, very good for Persian**

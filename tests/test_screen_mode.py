@@ -56,7 +56,7 @@ def screen_app(app, monkeypatch):
 
 def test_screen_mode_starts_without_sound_and_numbers_each_question(app, screen_app, monkeypatch):
     a = screen_app
-    assert a.needed_tasks(at_start=True) == ("ans",)                  # no speech to text, no translation service
+    assert a.needed_tasks(at_start=True) == ()                        # no speech to text, translation or answers service
     r = a.api_start()
     assert r == {"ok": True}, r
     assert a.running and a.captures == [] and a.audio_rec is None
