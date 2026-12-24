@@ -2544,7 +2544,10 @@ function fillEntry(el, e){
   if(e.tr_state === "pending" || (e.tr_state === "streaming" && !e.translation)){
     fa.classList.add("pending"); fa.innerHTML = `<span class="spinner"></span>Translating…`;
   } else if(e.tr_state === "error" && !e.translation){
-    fa.classList.add("err"); fa.textContent = "Translation failed.";
+    fa.classList.add("err"); fa.textContent = "Translation failed. ";
+    const b = document.createElement("button"); b.className = "linkbtn"; b.textContent = "Try again";
+    b.onclick = async () => { b.disabled = true; const r = await api("translate_again", {entry_id: e.id}); if(!r.ok){ b.disabled = false; toast("warn", r.error || "Not possible now."); } };
+    fa.appendChild(b);
   } else if(e.tr_state !== "off"){
     fa.setAttribute("dir", myLang().rtl ? "rtl" : "ltr"); fa.setAttribute("lang", myLang().code);
     fa.textContent = e.translation;

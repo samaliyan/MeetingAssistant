@@ -3,6 +3,8 @@ import json
 import os
 import time
 
+import pytest
+
 
 # ---- settings -----------------------------------------------------------------------------
 def test_defaults_are_valid(app):
@@ -582,3 +584,120 @@ def test_my_voice_is_waited_for_when_the_live_text_comes_first(app):
     assert v.who(t, t + 3) == ("me", 0)
     t0 = time.time()
     assert v.who(t + 100, t + 103)[0] == "them" and time.time() - t0 < 1.6               # no sound at all: not for long
+
+
+@pytest.fixture
+def stt(app, monkeypatch):
+    """An engine whose speech services are fakes: replies[(service)] = a text or an error."""
+    a = app.App()
+    a.cfg.update(app.sanitize({"api_key": "gsk_" + "k" * 40, "stt_provider": "mine", "stt_model": "w", "use_backup": True,
+                               "providers": [{"id": "mine", "name": "Mine", "base_url": "http://127.0.0.1:9/v1", "api_key": "x"}]}))
+    eng = a.tool_engine()
+    replies, asked, toasts = {}, [], []
+
+    class Api:
+        def __init__(self, pid):
+            self.pid = pid
+
+        def transcribe(self, *x, **k):
+            asked.append(self.pid)
+            r = replies[self.pid]
+            if isinstance(r, Exception):
+                raise r
+            return {"text": r, "language": "en", "segments": []}
+    monkeypatch.setattr(a, "get_api", lambda pid="groq": Api(pid or "groq"))
+    monkeypatch.setattr(eng.hub, "toast", lambda level, text, **k: toasts.append(text))
+    monkeypatch.setattr(eng, "accept_text", lambda source, text, *x, **k: got.append(text))
+    got = []
+
+    def job():
+        import numpy as np
+        now = time.time()
+        return {"segs": [1], "source": "them", "audio": np.zeros(16000, np.float32), "t0": now - 1, "t_end": now, "dur": 1.0,
+                "tries": 0, "t_queued": now}
+
+    def run(j, n=8):
+        """Lets the job go through the services, without waiting for the pauses in between."""
+        eng.pending = []
+        cur = j
+        for _ in range(n):
+            t = eng._pick_model(cur["source"], cur["dur"], time.time(), cur.get("avoid"))
+            if t is None:
+                return cur
+            eng._process(cur, t)
+            if not eng.pending:
+                return None
+            cur = eng.pending.pop()
+        return cur
+    yield a, eng, replies, asked, toasts, got, job, run
+
+
+def test_a_refused_key_never_loses_the_sentence(app, stt):
+    a, eng, replies, asked, toasts, got, job, run = stt
+    a.cfg.update(stt_provider="groq", stt_model="")
+    replies["groq"] = app.AuthError("key rejected")
+    left = run(job())
+    assert left is not None and eng.dropped[0] == 0                      # it waits (before: gone at once)
+    assert any("kept" in t for t in toasts)
+    replies["groq"] = "hello there"
+    a.engine = eng                                                       # a new key is saved: the services are tried again
+    a._revive_services()
+    assert eng.fatal is None
+    assert run(left) is None and got == ["hello there"]
+
+
+def test_a_service_that_refuses_a_sentence_hands_it_to_the_backup(app, stt):
+    a, eng, replies, asked, toasts, got, job, run = stt
+    replies.update(mine=app.BadRequest("language not supported"), groq="from the backup")
+    assert run(job()) is None and got == ["from the backup"] and asked == ["mine", "mine", "groq"]
+    replies["groq"] = app.BadRequest("bad sound")
+    asked.clear()
+    assert run(job(), 12) is None and eng.dropped[0] == 1                # everybody refused it: dropped, not asked for ever
+    assert len(asked) <= 8
+
+
+def test_a_break_of_ten_minutes_keeps_the_sentences(app, stt):
+    a, eng, replies, asked, toasts, got, job, run = stt
+    replies.update(mine=app.Transient("no internet"), groq=app.Transient("no internet"))
+    j = job()
+    j["t_first_fail"] = time.time() - 600
+    left = run(j, 3)
+    assert left is not None and eng.dropped[0] == 0
+    left["t_first_fail"] = time.time() - 1000
+    assert run(left, 3) is None and eng.dropped[0] == 1
+
+
+def test_a_failed_translation_is_tried_again(app, stt, monkeypatch):
+    a, eng, *_ = stt
+    e = eng.session.add("them", time.time(), time.time() + 1, "hello", "en", [])
+    monkeypatch.setattr(eng, "TR_AGAIN", (0.1, 0.1))
+    n = []
+
+    def chat(*x, **k):
+        n.append(1)
+        if len(n) == 1:
+            raise app.Transient("away")
+        return "سلام"
+    monkeypatch.setattr(eng, "run_chat", chat)
+    monkeypatch.setattr(eng, "_submit", lambda fn, *x: fn(*x) or True)
+    eng._submit_tr(e["id"])
+    end = time.time() + 3
+    while time.time() < end and eng.session.get(e["id"])["tr_state"] != "done":
+        time.sleep(0.05)
+    assert eng.session.get(e["id"])["translation"] == "سلام"
+
+
+def test_search_reads_a_meeting_whose_topic_has_headings(app):
+    s = app.Session(app.sanitize({"context": "Job\n## Requirements\n- Oracle"}))
+    s.add("them", time.time(), time.time() + 1, "Tell me about RMAN", "en", [])
+    s.save_if_dirty()
+    rows = app.parse_meeting_md(open(s.path, encoding="utf-8").read())
+    assert any(r[0] == "line" and "RMAN" in r[3] for r in rows)
+    old = open(s.path, encoding="utf-8").read().replace("\\## ", "## ")     # a file of an earlier version
+    assert any(r[0] == "line" and "RMAN" in r[3] for r in app.parse_meeting_md(old))
+
+
+def test_settings_with_half_a_character_are_saved(app):
+    c = app.sanitize({"context": "hi \ud83d"})
+    app.save_config(c)
+    assert app.load_config()["context"].startswith("hi")
