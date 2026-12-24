@@ -1573,6 +1573,7 @@ class Segmenter:
         self.sink = sink
         self.clock = clock or time.time        # a recording file uses its own position as the clock
         self.is_me = source == "me"
+        self.everyone = False                  # (6.44) in person: this microphone hears the other person's questions too
         self.set_sensitivity(sensitivity)
         self.max_len = 20.0 if self.is_me else 9.0
         self.preview_every = 0.0          # >0: send "preview" events while someone is speaking
@@ -1607,7 +1608,16 @@ class Segmenter:
         self.t0 = 0.0
         self.seg_id = None
 
+    def set_everyone(self, on):
+        """In person the microphone is the other person as well: sentences end sooner than for "only me" (1.1 s made
+        every answer almost a second late), but later than on the computer's clean sound: pieces must stay long
+        enough to tell the voices apart."""
+        self.everyone = bool(on)
+        self.max_len = 12.0 if self.everyone else 20.0 if self.is_me else 9.0
+
     def end_silence(self, length):
+        if self.everyone:
+            return 0.6 if length < 3.5 else 0.45 if length < 8.0 else 0.35
         if self.is_me:
             return 1.1 if length < 10 else 0.6
         if length < 3.5:
@@ -2155,6 +2165,7 @@ class AudioCapture(threading.Thread):
         self.restarts = 0
         self.error_note = ""
         self.spec_final = False
+        self.everyone = False         # in person: this microphone hears everyone
 
     def set_sensitivity(self, s):
         self.sensitivity = s
@@ -2263,6 +2274,7 @@ class AudioCapture(threading.Thread):
                     self.seg.preview_every = self.preview_every
                     self.seg.preview_min = self.preview_min
                     self.seg.spec_final = self.spec_final
+                    self.seg.set_everyone(self.everyone)
                 self.started = time.time()
                 self.received = 0.0
                 stop_reader = threading.Event()
@@ -2601,6 +2613,10 @@ class Transient(APIError):
     pass
 
 
+class SlowReply(Transient):
+    """(6.44) The service took the request and then said nothing: trying the same model again only doubles the wait."""
+
+
 def network_error(e, name="Groq"):
     if isinstance(e, httpx.ProxyError):
         return Transient("Cannot connect through the proxy — is your proxy / VPN app running?")
@@ -2609,7 +2625,7 @@ def network_error(e, name="Groq"):
     if isinstance(e, httpx.ConnectError):
         return Transient(f"Cannot reach {name} — check your internet connection (or the address).")
     if isinstance(e, (httpx.ReadTimeout, httpx.WriteTimeout)):
-        return Transient(f"{name} took too long to respond.")
+        return SlowReply(f"{name} took too long to respond.")
     return Transient("Network problem: " + short(e, 120))
 
 
@@ -2894,7 +2910,7 @@ class GroqAPI:
                     return self.transcribe(audio16k, model, language, prompt, _again=True)
         raise last
 
-    def chat_stream(self, model, messages, max_tokens, temperature, effort, on_text, old_style=False):
+    def chat_stream(self, model, messages, max_tokens, temperature, effort, on_text, old_style=False, wait=25.0):
         """Streams the reply. on_text(text_so_far) may return False to stop early."""
         body = {"model": model, "messages": messages, "temperature": temperature, "stream": True}
         body["max_tokens" if old_style else "max_completion_tokens"] = max_tokens
@@ -2906,7 +2922,7 @@ class GroqAPI:
         used = [None]
         try:
             with self.client.stream("POST", "/chat/completions", json=body,
-                                    timeout=httpx.Timeout(25.0, connect=8.0)) as r:
+                                    timeout=httpx.Timeout(wait, connect=8.0)) as r:
                 if r.status_code >= 300:
                     r.read()
                     self._raise_for(r)
@@ -2974,7 +2990,7 @@ def _msg_chars(m):
     return len(str(c))
 
 
-def chat_compat(client, model, messages, max_tokens, temperature, effort, on_text):
+def chat_compat(client, model, messages, max_tokens, temperature, effort, on_text, wait=None):
     """Tries the full request first; if the service rejects it (400), retries with a
     simpler one: without thinking settings, then with the older 'max_tokens' field."""
     variants = [(effort, False), (None, False), (None, True)] if effort else [(None, False), (None, True)]
@@ -2983,7 +2999,8 @@ def chat_compat(client, model, messages, max_tokens, temperature, effort, on_tex
     last = None
     for eff, old in todo:
         try:
-            text = client.chat_stream(model, messages, max_tokens, temperature, eff, on_text, old)
+            text = client.chat_stream(model, messages, max_tokens, temperature, eff, on_text, old,
+                                      **({"wait": wait} if wait else {}))
             client.compat[model] = (no_effort or (bool(effort) and eff is None), old)
             return text
         except BadRequest as e:
@@ -5357,6 +5374,8 @@ class TinyModel:
             finally:
                 if self.closed:
                     self._free()
+        if self.closed:
+            self.free()                              # (closed in the moment between the check above and the lock's release)
         return {"text": tiny_join(words).strip(), "language": lang, "segments": tiny_segments(words, self.LEAD)}
 
     def _free(self):
@@ -6617,7 +6636,7 @@ class LocalChat:
             log("Local AI model failed:", short(e, 300), level="error")
         self._notify()
 
-    def chat_stream(self, model, messages, max_tokens, temperature, effort, on_text, old_style=False):
+    def chat_stream(self, model, messages, max_tokens, temperature, effort, on_text, old_style=False, wait=25.0):
         if self.state == "loading":
             raise LocalLoading("The local AI model is still loading.")
         if not self.run_lock.acquire(timeout=120):
@@ -10697,7 +10716,7 @@ class Engine:
 
     def _plan_more_coming(self, source):
         """The other side started (or went on) speaking: a waiting answer waits a little longer."""
-        if source != "them":
+        if source != "them" and not (in_person(self.cfg) and not self.file_mode):   # (in person every sound is "me")
             return
         with self.plan_lock:
             p = self.plan
@@ -10848,8 +10867,9 @@ class Engine:
             out += [("groq", m, effort_for(m)) for m in self.app.groq_extra if not any(o[:2] == ("groq", m) for o in out)]
         return out
 
-    def run_chat(self, chain, messages, max_tokens, temperature, on_text, soft=False):
-        """soft=True: a preview. It never uses up a model's rate limit for the real work (no cooldown, no retry, no wait)."""
+    def run_chat(self, chain, messages, max_tokens, temperature, on_text, soft=False, hurry=False):
+        """hurry=True: the user waits for this during the meeting. With another model ready, a silent one gets 10 s.
+        soft=True: a preview. It never uses up a model's rate limit for the real work (no cooldown, no retry, no wait)."""
         last, blank = None, None
         if soft and any(not self.models.ok(f"{p}|{m}") for p, m, _ in chain[:1]):
             raise APIError("preview skipped: the model is resting")
@@ -10863,7 +10883,9 @@ class Engine:
                         raise last
                     try:
                         client = self.app.get_api(pid)
-                        text = chat_compat(client, model, messages, max_tokens, temperature, effort, on_text)
+                        others = any(self.models.ok(f"{p}|{m}") for p, m, _ in chain if f"{p}|{m}" != key)
+                        text = chat_compat(client, model, messages, max_tokens, temperature, effort, on_text,
+                                           **({"wait": 10.0} if hurry and others and pid != "llm" else {}))
                         self.app.note_request()
                         if not (text or "").strip() and len(chain) > 1:
                             blank = text                       # an empty reply (a model that only 'thought'): the next model tries
@@ -10888,6 +10910,13 @@ class Engine:
                     except LocalLoading as e:
                         last = e
                         if self.stop_event.wait(1.5):            # the local AI model is still loading
+                            break
+                        continue
+                    except SlowReply as e:                    # (6.44: it was asked twice, 25 s each, before the next one)
+                        last = e
+                        if others and not soft:
+                            self.models.cooldown(key, 30)
+                            log(f"{model} did not reply in time: another model answers", level="warn")
                             break
                         continue
                     except Transient as e:
@@ -10949,7 +10978,7 @@ class Engine:
             if self.file_mode:
                 text = self.chat_patient(self.chat_targets("tr"), messages, 500, 0.2, on_text)
             else:
-                text = self.run_chat(self.chat_targets("tr"), messages, 500, 0.2, on_text)
+                text = self.run_chat(self.chat_targets("tr"), messages, 500, 0.2, on_text, hurry=True)
             if not current():
                 return
             if not text.strip():                            # (6.40) nothing came back: an error is shown, not an empty line
@@ -11047,7 +11076,7 @@ class Engine:
             return None
 
         try:
-            text = self.run_chat(chain, messages, 1200, 0.4, on_text)
+            text = self.run_chat(chain, messages, 1200, 0.4, on_text, hurry=True)
             if not current():
                 return
             nr = re.sub(r"[\s\-]+", "_", text.strip().upper().strip("*`\"'")).startswith("NO_REPLY")
@@ -12227,14 +12256,24 @@ class VoiceID:
         self.pool.submit(run)
         return rec
 
+    def _overlapping(self, t0, t_end):
+        return [r for r in self.recent if min(t_end, r["t_end"]) - max(t0, r["t0"]) > 0.4 * max(0.1, r["t_end"] - r["t0"])]
+
     def who(self, t0, t_end, segs=(), wait=3.0):
         """The decision for a finished sentence: from its own pieces of sound, or (live services, which have other
         ids) from the pieces that overlap it in time."""
         with self.lock:
             recs = [self.segs[s] for s in segs if s in self.segs]
             if not recs:
-                recs = [r for r in self.recent if min(t_end, r["t_end"]) - max(t0, r["t0"]) > 0.4 * max(0.1, r["t_end"] - r["t0"])]
+                recs = self._overlapping(t0, t_end)
         end = time.time() + wait
+        # (6.44) a live service often sends the sentence before our own cutter has closed its piece of sound: without a
+        # short wait every sentence of mine was taken for the other person's, and answered
+        until = min(end, time.time() + 1.3)
+        while not recs and time.time() < until:
+            time.sleep(0.05)
+            with self.lock:
+                recs = self._overlapping(t0, t_end)
         for r in recs:
             r["ev"].wait(max(0.0, end - time.time()))
         done = [r for r in recs if r["who"]]
@@ -13405,6 +13444,7 @@ class App:
             if dev is not None and (src == "them" or want_mic):
                 c = AudioCapture(pa, dev, src, self.cfg["sensitivity"], sink)
                 c.set_gain(self.cfg["mic_gain"])
+                c.everyone = src == "me" and not want_loop and in_person(self.cfg)
                 ar = getattr(self, "audio_rec", None)
                 c.saver = ar.write if ar is not None else None
                 if preview and src == live_src:
@@ -13608,7 +13648,10 @@ class App:
                     now_t = time.time()
                     woke = now_t - tick > 20                   # the loop wakes every 3 s: a long gap = the PC was asleep
                     tick = now_t
-                    dead = any(not c.is_alive() for c in list(self.captures))
+                    # (6.44) also when nothing is open at all: a mode change whose devices could not be opened left the
+                    # meeting running without any sound, and nothing tried again
+                    dead = (not self.captures and not self.restart_lock.locked()) or \
+                        any(not c.is_alive() for c in list(self.captures))
                     dead_since = (dead_since or now_t) if dead else 0.0
                     if not dead:
                         dead_fails = 0
@@ -14736,7 +14779,7 @@ class App:
         if off:
             return off
         if not (str(self.cfg.get("job_ad") or "").strip() or about_text(self.cfg).strip()):
-            return {"ok": False, "error": "Add the job advert (Meeting › Job advert) or your CV (About me) first."}
+            return {"ok": False, "error": "Add the job advert (Setup › Meeting) or write About you (Setup › Answers) first."}
         eng = self.helper() or self.tool_engine()
         try:
             terms = eng.glossary_suggest()

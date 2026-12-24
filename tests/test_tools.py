@@ -870,7 +870,7 @@ def test_repeat_is_never_skipped_and_reaches_the_prompt(app):
     eng.__dict__.pop("_answer", None)                            # use the real _answer
     seen = {}
 
-    def fake_chat(chain, messages, max_tokens, temperature, on_text):
+    def fake_chat(chain, messages, max_tokens, temperature, on_text, **_k):
         seen["user"] = messages[-1]["content"]
         seen["system"] = messages[0]["content"]
         return "NO_REPLY"

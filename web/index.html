@@ -253,6 +253,7 @@ body.subs .entry.cont.has-tr .fa,body.subs .entry.cont.pending.has-tr .live-fa{m
 .answer-card{overflow:hidden}                       /* (nothing of it is ever drawn over the transcript or the status bar) */
 .answer-card > :not(.answer-body){flex-shrink:0}
 .answer-card > .coach,.answer-card > .saycard,.answer-card > .notes{flex-shrink:1;min-height:0;overflow:auto}   /* these give way first */
+.answer-card > .coach:not(.compact){flex-shrink:0}      /* (6.44) opened details were squeezed to one cut-off line */
 .answer-card .notes[open]{max-height:30%}
 .answer-body.more{-webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - 18px),transparent);mask-image:linear-gradient(to bottom,#000 calc(100% - 18px),transparent)}
 .q-block{padding:8px 12px;border-radius:12px;background:var(--surface-2);border:1px solid var(--border);margin-bottom:10px}
@@ -267,6 +268,10 @@ body.subs .entry.cont.has-tr .fa,body.subs .entry.cont.pending.has-tr .live-fa{m
 .a-lead{font-weight:700;color:var(--text)}
 .a-rest{color:var(--text-2)}
 /* (6.40) one sentence per line: while speaking, the eye finds its place again after every look at the camera */
+.ansfail{display:flex;align-items:center;gap:8px;flex:none;width:100%;text-align:start;padding:8px 14px;border:0;border-bottom:1px solid var(--danger-border);background:var(--danger-soft);color:var(--danger);font:inherit;font-size:.9rem;font-weight:600;cursor:pointer}
+.ansfail[hidden]{display:none} .ansfail svg{flex:none}
+body.f-answers-off .ansfail{display:none}
+#ovStat{flex:none;font-size:.9rem;font-weight:600;color:#ffd9a0;padding:0 4px 3px} #ovStat[hidden]{display:none}
 .a-text.lines .a-s{display:block;margin-top:.42em}
 .a-text.lines .a-lead.full{display:block}
 .a-text.lines .a-s.join{display:inline;margin-top:0}
@@ -671,6 +676,7 @@ h2 .ver{margin-inline-start:6px}
 .toggle input:focus-visible + .switch{outline:2px solid var(--accent);outline-offset:2px}
 .toggle .tt{display:flex;flex-direction:column;gap:2px}
 .toggle .tt b{font-size:.9rem;font-weight:600}
+.toggle .tt b span{font-size:inherit!important;color:inherit!important;font-weight:inherit!important}
 .toggle .tt span{font-size:.8rem;color:var(--muted);line-height:1.45;font-weight:400}
 .field > label.toggle{font-weight:400;font-size:inherit}
 .callout{display:flex;gap:10px;padding:12px 14px;border-radius:12px;background:var(--accent-soft);color:var(--accent-text);font-size:.85rem;line-height:1.55}
@@ -1152,6 +1158,7 @@ pre.code{direction:ltr;text-align:left;background:var(--surface-3);border-radius
       </div>
       <div class="endbar" id="endBar" hidden role="status"><b>Meeting saved.</b><span class="eb-acts"><button class="btn sm soft" data-end="summary" data-part="after"><span data-icon="list"></span>Summary</button><button class="btn sm ghost" data-end="feedback" data-part="after"><span data-icon="sparkles"></span>How did I do?</button><button class="btn sm ghost" data-end="export"><span data-icon="file"></span>Export</button></span><button class="cx-x" id="endX" aria-label="Hide">×</button></div>
       <div class="newq" id="newQ" hidden role="button" tabindex="0"><b>New question</b><span id="newQText"></span><u>Show now <kbd data-k="waiting"></kbd></u></div>
+      <button class="ansfail" id="ansFail" hidden></button>
       <div class="answer-body" id="answerBody"></div>
       <div class="nowstrip" id="nowStrip" aria-live="polite"></div>
       <div class="answer-foot">
@@ -1820,7 +1827,7 @@ function handle(m){
     case "speaking": return onSpeaking(m);
     case "entry": return upsertEntry(m.entry);
     case "stats": { const was = !!(S.quota && S.quota.blocked); S.stats=m.stats||{}; S.quota=m.quota; S.usage=m.usage||{}; renderFooter(); if(was !== !!(S.quota && S.quota.blocked)) renderRunning(); renderSumBtn(); return; }
-    case "net": S.net=m.net; renderFooter(); renderRunning(); if(S.cfg) renderGroq(); return;
+    case "net": S.net=m.net; renderFooter(); renderRunning(); if(S.cfg){ renderGroq(); renderOverview(); } return;
     case "toast": return toast(m.level, m.text);
     case "devices_in_use": S.inUse = m; return;
     case "session": return newSession(m);
@@ -1883,7 +1890,7 @@ function newSession(m){
   S.endShow = false; $("#endBar").hidden = true;
   S.names = m.names || {}; S.myNotes = m.my_notes || ""; S.notesFull = m.notes_full || ""; S.nfState = ""; S.say = null; hideSayCard();
   clearTranscript(); S.sessionFile = m.session_file || ""; fillNotes(); S.recName = m.recording || ""; S.hasAudio = !!m.has_audio; S.summary = m.summary || ""; S.feedback = m.feedback || ""; S.fbStats = null; S.paused = false; S.notes = m.coach_notes || {};
-  replayEntries(m.entries);
+  replayEntries(m.entries); S.sumLines = S.fbLines = S.entries.size;
   if((m.entries || []).length) feed.scrollTop = feed.scrollHeight;
   S.sumState = ""; $("#sumBody").innerHTML = ""; $("#sumNote").innerHTML = ""; $("#sumModal").hidden = true;
   renderTitle();
@@ -1907,6 +1914,8 @@ function onHello(m){
   clearTranscript(); renderTitle();
   S.coach = m.coach || null; S.check = m.answer_check || null; S.notes = m.coach_notes || {}; S.overlay = !!m.overlay; renderOverlayBtn();
   replayEntries(m.entries);
+  if(S.countFile !== S.sessionFile || S.sumLines == null) S.sumLines = S.fbLines = S.entries.size;   // (a reconnect keeps the counts)
+  S.countFile = S.sessionFile;
   $("#logBox").innerHTML = ""; (m.log||[]).forEach(l => addLog(l, false));
   applyConfig(); fillDrawer(true); renderRunning(); renderFooter(); renderAnswer(); renderHide();
   if(S.lastTab === "audio" && $("#drawer").classList.contains("open")) loadDevices();
@@ -1983,6 +1992,7 @@ function applyFeatures(){
   fitSoon(true);
   const coachShown = featOn("coach");
   document.body.classList.toggle("f-panel-off", !featOn("answers") && !coachShown && !featOn("say") && !featOn("notes"));
+  if(document.body.classList.contains("f-panel-off") && document.body.classList.contains("focus")) setFocus(false);
   const ct = document.querySelector(".coach-title"); if(ct) ct.textContent = coachShown ? "Coach" : featOn("say") ? "Say it" : "My notes";
   renderSayBtn(); renderNotes();
 }
@@ -2494,7 +2504,7 @@ async function playLine(id, btn){
 }
 function fillEntry(el, e){
   const scr = e.source === "screen";
-  el.className = "entry " + e.source + (el.classList.contains("latest") ? " latest" : "") + (el.classList.contains("cont") ? " cont" : "") + (el.classList.contains("turn-start") ? " turn-start" : "");
+  el.className = "entry " + e.source + (el.classList.contains("latest") ? " latest" : "") + (el.classList.contains("cont") ? " cont" : "") + (el.classList.contains("far") ? " far" : "") + (el.classList.contains("turn-start") ? " turn-start" : "");
   if(scr) el.querySelector(".avatar").innerHTML = icon("monitor"); else el.querySelector(".avatar").textContent = initials(whoOf(e));
   el.querySelector(".who").textContent = whoOf(e);
   el.querySelector(".time").textContent = clock(e.t0);
@@ -2600,11 +2610,13 @@ function upsertEntry(e, silent, batch){
   if(!S.scrShown) S.scrShown = new Set();
   const scrNew = e.source === "screen" && !silent && !S.scrShown.has(e.id) && !!e.answer;   // (you asked for it: shown at once)
   if(scrNew) S.scrShown.add(e.id);
+  // (6.44) "Answer now" (button, F2, or the key from any program): the answer you asked for is shown at once
+  if(e.forced && !silent && e.ans_state === "thinking" && !(was && was.ans_state === "thinking") && e.source !== "screen") S.forceId = e.id;
   const wanted = (e.forced && S.forceId === e.id) || scrNew;
   if(has){
     // Follows the conversation by itself: the panel always shows the answer to the newest question, with no click.
     // Only a line the user picked on purpose (click, arrow keys, F2 on an old line) stays until a NEWER question is answered.
-    if(wanted && e.ans_state === "done") S.forceId = null;
+    if(wanted) S.forceId = null;                    // (once: then you may look at another answer while it is written)
     const newest = newestAnswered();
     const pinnedNow = S.pinned && cur && cur.answer && !(newest && newest.t0 > cur.t0);
     if(wanted) { S.pinned = false; S.panelId = e.id; clearQueued(); refreshChips(); }
@@ -2894,8 +2906,12 @@ function renderSubsSoon(){
   subsAt = requestAnimationFrame(() => { subsAt = 0; if(OVERLAY) renderSubs(); else renderNow(); });
 }
 /* Focus page (F10): the transcript is hidden; one strip at the bottom shows what is being said right now */
-function setFocus(on){
+function setFocus(on, quiet){
   if(OVERLAY) return;
+  if(on && document.body.classList.contains("f-panel-off")){      // (6.44) no answer panel now: the page would be empty
+    if(!quiet) toast("info", "Focus shows only the question and its answer. In this mode there are none.");
+    return;
+  }
   document.body.classList.toggle("focus", on);
   $("#focusBtn").classList.toggle("on", on);
   $("#focusLabel").textContent = on ? "Full transcript" : "Focus";
@@ -2927,7 +2943,7 @@ function renderNow(){
   box.querySelector(".ns-o").textContent = item.o;
   if(item.f) box.querySelector(".ns-f").textContent = item.f;
 }
-try{ if(!OVERLAY && localStorage.getItem("ma.focus") === "1") setTimeout(() => setFocus(true), 0); }catch{}
+try{ if(!OVERLAY && localStorage.getItem("ma.focus") === "1") setTimeout(() => setFocus(true, true), 0); }catch{}
 function subItems(){
   // finished lines: the other side always; my own lines only when they were translated
   const fin = [...S.entries.values()].filter(e => e.source !== "screen" && (e.source !== "me" || hasTr(e)) && String(e.text || e.translation || "").trim())
@@ -2978,7 +2994,17 @@ if(OVERLAY){                    // this page is the see-through window: only the
   const oc = document.createElement("div"); oc.id = "ovCoach"; oc.hidden = true;
   const os = document.createElement("div"); os.id = "ovScreen"; os.hidden = true;
   const sb = document.createElement("div"); sb.id = "ovSub"; sb.setAttribute("aria-live", "polite");
-  box.append($("#sayCard"), $("#newQ"), $("#answerBody"), os, oc, sb);
+  const st = document.createElement("div"); st.id = "ovStat"; st.hidden = true; st.setAttribute("role", "status");
+  box.append(st, $("#sayCard"), $("#newQ"), $("#ansFail"), $("#answerBody"), os, oc, sb);
+  // (6.44) messages cannot be seen in the main window now (it is minimized): one line here says what is wrong
+  let lost = 0;
+  setInterval(() => {
+    lost = S.online ? 0 : lost + 1;
+    const m = S.ovMsg && Date.now() < S.ovMsg.until ? S.ovMsg.text : "";
+    const t = lost > 4 ? "The program is not responding" : S.running && S.paused ? "Paused — nothing is heard or written" : S.running && liveProblem() ? "Problem: " + liveProblem() : m;
+    if(st.textContent !== t) st.textContent = t;
+    st.hidden = !t;
+  }, 1000);
   setInterval(() => { if(S.ovScreenUntil && Date.now() > S.ovScreenUntil){ S.ovScreenUntil = 0; os.hidden = true; $("#answerBody").style.display = ""; } }, 1000);
   [...document.body.children].forEach(c => { if(c.tagName !== "SCRIPT") c.style.display = "none"; });
   document.body.prepend(box);
@@ -3135,6 +3161,30 @@ $("#coMore").onclick = () => {
 };
 $("#coAskTop").onclick = () => askCoach("");
 $("#coOne").onclick = () => $("#coMore").click();
+["#coOne", "#ctxBar"].forEach(q => $(q).addEventListener("keydown", ev => { if(ev.target === ev.currentTarget && (ev.key === "Enter" || ev.key === " ")){ ev.preventDefault(); ev.stopPropagation(); ev.currentTarget.click(); } }));
+/* (6.44) a window that opens takes the keyboard, Tab stays inside it, and closing gives the keyboard back */
+const DLG = {back: null, cur: null};
+const dlgOpen = () => $$(".modal").filter(m => !m.hidden).pop() || ($("#drawer").classList.contains("open") ? $("#drawer") : null);
+const dlgFocus = d => [...d.querySelectorAll("a[href],button,input,select,textarea,summary,[tabindex='0']")].filter(x => !x.disabled && x.offsetParent && x.tabIndex >= 0);
+if(!OVERLAY){
+  const watch = () => {
+    const d = dlgOpen(); if(d === DLG.cur) return;
+    if(d && !DLG.cur) DLG.back = document.activeElement;
+    DLG.cur = d;
+    if(d) setTimeout(() => { if(dlgOpen() === d && !d.contains(document.activeElement)){ const f = dlgFocus(d); (f.find(x => !/^(Close|Dismiss)$/.test(x.getAttribute("aria-label") || "")) || f[0])?.focus({preventScroll: true}); } }, 60);
+    else if(DLG.back && DLG.back.isConnected && !S.running && document.activeElement === document.body) DLG.back.focus({preventScroll: true, focusVisible: false});
+  };
+  const mo = new MutationObserver(watch);
+  $$(".modal").forEach(m => mo.observe(m, {attributes: true, attributeFilter: ["hidden"]}));
+  mo.observe($("#drawer"), {attributes: true, attributeFilter: ["class"]});
+  document.addEventListener("keydown", ev => {
+    if(ev.key !== "Tab") return;
+    const d = dlgOpen(); if(!d) return;
+    const f = dlgFocus(d); if(!f.length) return;
+    const at = f.indexOf(document.activeElement);
+    if(at < 0 || (ev.shiftKey ? at === 0 : at === f.length - 1)){ ev.preventDefault(); f[ev.shiftKey ? f.length - 1 : 0].focus(); }
+  });
+}
 $("#coNotes").onclick = () => openNotes(false);
 function openNotes(auto){
   const n = S.notes || {}, b = n.brief && typeof n.brief === "object" ? n.brief : {};
@@ -3170,6 +3220,7 @@ function findOnLeft(id){                                  // the line of this an
   el.classList.remove("flash"); void el.offsetWidth; el.classList.add("flash");
 }
 function showAnswerOf(id, pin){
+  S.forceId = null;
   clearQueued();
   const l = answeredList(), last = l[l.length - 1];
   S.panelId = id; S.pinned = !!pin && !(last && last.id === id);       // choosing the newest answer means "follow again"
@@ -3486,6 +3537,7 @@ function renderAnswerIfIdle(){
   if(!e || !e.answer || (OVERLAY && !featOn("answers"))) renderAnswer();
 }
 function renderThinking(){
+  renderFail();
   const cur = S.panelId != null ? S.entries.get(S.panelId) : null;
   let show = null;
   S.entries.forEach(e => { if((e.ans_state === "thinking" || e.ans_state === "streaming") && (!cur || e.t0 >= cur.t0 || e.id === S.forceId) && e.id !== S.panelId) show = e; });
@@ -3494,6 +3546,19 @@ function renderThinking(){
     const n = qNumOf(show), t = show.source === "screen" ? "Reading the screen…" : n ? `Writing the answer to Q${n}…` : "Writing the next answer…";
     if(th.lastChild.textContent !== t) th.lastChild.textContent = t;
   }
+}
+/* (6.44) the newest question has no answer (it failed) while an older answer is on screen: said right above it, so the
+   old answer is never read out as the answer to the new question */
+function renderFail(){
+  const cur = S.panelId != null ? S.entries.get(S.panelId) : null, box = $("#ansFail"); if(!box) return;
+  let last = null;
+  S.entries.forEach(x => { if(x.ans_state && !["off", "none"].includes(x.ans_state) && (!last || x.t0 >= last.t0)) last = x; });
+  const show = !!(cur && cur.answer && last && last.id !== cur.id && last.ans_state === "error" && !last.answer);
+  box.hidden = !show; if(!show) return;
+  const k = OVERLAY ? keyText("g_answer") : "";
+  box.innerHTML = icon("alert") + `<span></span>`;
+  box.lastChild.textContent = `No answer to the newest question: “${(last.question || last.text || "").slice(0, 90)}” — ` + (OVERLAY ? (k ? k + " tries again" : "try again in the program's window") : "press here to try again") + ". Below is an earlier one.";
+  box.onclick = () => last.source === "screen" ? readScreen(S.scrLast && S.scrLast.newArea, S.scrLast && S.scrLast.what) : answerNow(last.id);
 }
 async function answerNow(entryId){
   if(!featOn("answers")) return toast("info", FEATS.find(f => f[0] === "answers")[1] + " is turned off. Turn it on in Setup › Features.");
@@ -3650,7 +3715,7 @@ function onSummary(m){
   const note = $("#sumNote");
   if(m.state === "working"){ if(!m.text) $("#sumBody").innerHTML = ""; note.innerHTML = `<span class="spinner"></span>${esc(m.note || "Writing…")}`; }
   else if(m.state === "streaming") note.innerHTML = `<span class="spinner"></span>Writing…`;
-  else if(m.state === "done"){ S.summary = m.text; note.innerHTML = `${icon("check")}Saved at the end of the meeting file.`; }
+  else if(m.state === "done"){ S.summary = m.text; S.sumLines = S.entries.size; note.innerHTML = `${icon("check")}Saved at the end of the meeting file.`; }
   else if(m.state === "error") note.innerHTML = `${icon("alert")}${esc(m.note || "The summary failed.")}`;
   $("#sumAgain").disabled = ["working", "streaming"].includes(m.state);
 }
@@ -3665,7 +3730,8 @@ async function makeSummary(){
 $("#summaryBtn").onclick = () => {
   if(!featOn("after")) return toast("info", "After the meeting is turned off. Turn it on in Setup › Features.");
   if(["working", "streaming"].includes(S.sumState)) return showSummary();
-  if(S.summary && !S.running){ $("#sumBody").innerHTML = mdLite(S.summary); $("#sumNote").innerHTML = ""; $("#sumAgain").disabled = false; return showSummary(); }
+  const newer = S.entries.size - (S.sumLines ?? S.entries.size);       // (6.44) lines said after this summary was written
+  if(S.summary && !S.running && newer < 5){ $("#sumBody").innerHTML = mdLite(S.summary); $("#sumNote").innerHTML = ""; $("#sumAgain").disabled = false; return showSummary(); }
   makeSummary();
 };
 $("#sumAgain").onclick = makeSummary;
@@ -3872,6 +3938,7 @@ function toast(level, text, action, ms){
   const now = Date.now();
   if(recentToasts.get(text) > now - 4000) return;
   recentToasts.set(text, now);
+  if(OVERLAY && level !== "ok") S.ovMsg = {text: String(text).slice(0, 160), until: now + (level === "error" ? 20000 : 9000)};
   if(recentToasts.size > 60) for(const [k, t] of recentToasts) if(t < now - 4000) recentToasts.delete(k);
   const t = document.createElement("div");
   t.className = "toast " + (level||"info");
@@ -3914,7 +3981,7 @@ function closeDrawer(){
 }
 function selectTab(name){
   S.lastTab = name;
-  $$(".tab").forEach(t => t.classList.toggle("active", t.dataset.tab === name));
+  $$(".tab").forEach(t => { t.classList.toggle("active", t.dataset.tab === name); t.setAttribute("aria-pressed", t.dataset.tab === name ? "true" : "false"); });
   $$(".pane").forEach(p => p.classList.toggle("active", p.dataset.pane === name));
   if(name === "audio") loadDevices();
   if(name === "features") renderFeatures();
@@ -4014,8 +4081,12 @@ $$("[data-key]").forEach(el => {
   }
 });
 $$("[data-fill]").forEach(b => b.onclick = () => {
-  const k = b.dataset.fill, el = $(`[data-key="${k}"]`);
-  el.value = b.dataset.text; el.focus(); queueSave({[k]: el.value});
+  const k = b.dataset.fill, el = $(`[data-key="${k}"]`), old = el.value;
+  const put = v => { el.value = v; if(S.cfg) S.cfg[k] = v; queueSave({[k]: v}); };
+  put(b.dataset.text); el.focus();
+  // (6.44) your own text (not one of the examples) is never lost: one press brings it back
+  if(old.trim() && !$$(`[data-fill="${k}"]`).some(x => x.dataset.text === old))
+    toast("warn", "The example replaced your text.", {text: "Bring my text back", run: () => { put(old); el.focus(); }}, 30000);
 });
 
 /* API key */
@@ -4229,7 +4300,10 @@ function renderOverview(){
   const rows = ["stt", "tr", "ans"].map(t => T[t]).filter(r => r && r.used !== false);
   const bad = rows.filter(r => !r.ok);
   let h = bad.length ? `<div class="ov-head bad">${icon("alert")}Not ready yet — ${bad.length === 1 ? "one task needs" : bad.length + " tasks need"} a service<span class="sub">Groq (free) or any other service</span></div>`
-                     : `<div class="ov-head ok">${icon("check")}Ready — every part you use has a service</div>`;
+    // (6.44) "Ready" only when the service really answered: a saved key can be wrong or out of reach
+    : S.net && S.net.ok === false ? `<div class="ov-head bad">${icon("alert")}Not working yet<span class="sub">${esc((S.net.name || "The service") + ": " + (S.net.error || "no answer"))}</span></div>`
+    : S.net && S.net.ok === true ? `<div class="ov-head ok">${icon("check")}Ready — every part you use has a service</div>`
+    : `<div class="ov-head">${icon("info")}A service is set for every part — press Test all parts to check it</div>`;
   const one = rows.length >= 2 && rows.every(r => r.ok && !r.fallback && r.service === rows[0].service && !r.model);
   if(one){
     h += `<div class="ov-row ok">${icon("check")}<span class="t">All tasks</span><span class="s"><b>${esc(rows[0].service)}</b> <small>· automatic</small></span>${rows[0].backup ? `<span class="schip">+ Groq backup</span>` : ""}</div>`;
@@ -4519,7 +4593,8 @@ function renderLocal(){
     const ev = b.every ? b.every / 1000 : 0;
     h += row(!!b.every, "Live text while speaking", b.every ? `<span class="badge-local">LOCAL · every ${ev} s</span><div class="m">${esc(b.quick)} s per update · ${esc(b.device || "")}</div>` : `<div class="m">${esc(b.quick)} s per update — too slow here</div>`);
     h += row(b.final_ok, "Final text of each sentence", `<div class="m">${esc(b.final)} s per sentence${b.final_ok ? "" : " — keep an online service (Groq) for the final text"}</div>`);
-    h += row(false, "Translation & answers", `<div class="m">Not possible offline — Groq (or another service) keeps doing this.</div>`);
+    const llmBoth = c.tr_provider === "llm" && c.ans_provider === "llm";
+    h += row(llmBoth, "Translation & answers", `<div class="m">${llmBoth ? "On this computer too, with your local AI model." : "Not done by this model: your service does it, or a <b>Local AI model</b> (below) for working offline."}</div>`);
     if(b.heard) h += `<div class="cap m"><div>Test sentence: “What is the difference between OSPF and EIGRP?” — it heard: <span class="heard">“${esc(b.heard)}”</span>${b.match != null ? ` (${Math.round(b.match * 100)}% right)` : ""}</div></div>`;
     (b.notes || []).forEach(n => h += `<div class="cap no">${icon("alert")}<div>${esc(n)}</div></div>`);
     h += `<div class="verdict ${["good", "ok", "slow", "bad"].includes(b.level) ? b.level : ""}">${icon(b.level === "bad" || b.level === "slow" ? "alert" : "check")} ${esc(b.text)}${b.smaller && (b.level === "bad" || b.level === "slow") ? ` <button class="btn sm primary" id="getSmaller">${icon("down")}Download ${esc(b.smaller)}</button>` : ""}</div>`;
@@ -4960,7 +5035,7 @@ document.addEventListener("keydown", ev => {
      && !document.activeElement.closest(".modal, .drawer, .toolpop, .helppop, .toast")){
     ev.preventDefault(); document.activeElement.blur();   // (during a meeting Space never presses Pause or Stop)
   }
-  else if(ev.key === "Escape"){ if(!$("#hideModal").hidden) closeHideAsk(false); else if(!$("#toolPop").hidden) $("#toolPop").hidden = true; else if(!$("#toolModal").hidden) closeTool(); else if(!$("#helpPop").hidden) $("#helpPop").hidden = true; else if(!$("#brModal").hidden) closeBrowser(); else if(!$("#sumModal").hidden) $("#sumModal").hidden = true; else if(!$("#voiceModal").hidden) vmClose(); else if($("#drawer").getAttribute("aria-hidden") === "true" && document.body.classList.contains("focus")) setFocus(false); else closeDrawer(); hideSel(); }
+  else if(ev.key === "Escape"){ if(!$("#hideModal").hidden) closeHideAsk(false); else if(!$("#toolPop").hidden) $("#toolPop").hidden = true; else if(!$("#toolModal").hidden) closeTool(); else if(!$("#helpPop").hidden) $("#helpPop").hidden = true; else if(!$("#brModal").hidden) closeBrowser(); else if(!$("#sumModal").hidden) $("#sumModal").hidden = true; else if(!$("#voiceModal").hidden) vmClose(); else if(!$("#findModal").hidden) $("#findModal").hidden = true; else if($("#drawer").getAttribute("aria-hidden") === "true" && document.body.classList.contains("focus")) setFocus(false); else closeDrawer(); hideSel(); }
   else if((ev.ctrlKey || ev.metaKey) && !ev.altKey && (ev.code === "Comma" || ev.key === ",")){ ev.preventDefault(); openDrawer(); }
   else if((ev.ctrlKey || ev.metaKey) && !ev.altKey && (["Equal", "Minus", "NumpadAdd", "NumpadSubtract"].includes(ev.code) || ev.key === "=" || ev.key === "+" || ev.key === "-")){
     ev.preventDefault();
@@ -5306,7 +5381,7 @@ function statTiles(st){
 }
 async function openFeedback(again){
   if(!featOn("after")) return toast("info", FEATS.find(f => f[0] === "after")[1] + " is turned off. Turn it on in Setup › Features.");
-  if(!again && S.feedback && !S.fbBusy){ showFeedback({state: "done", text: S.feedback}); return; }
+  if(!again && S.feedback && !S.fbBusy && S.entries.size - (S.fbLines ?? S.entries.size) < 5){ showFeedback({state: "done", text: S.feedback}); return; }
   if(S.fbBusy){ showFeedback(S.fbLast || {state: "working", note: "Working…"}); return; }
   S.fbBusy = true; S.fbLast = null;
   showFeedback({state: "working", note: "Starting…"});
@@ -5334,7 +5409,7 @@ function onFeedback(m){
   if(m.session_file && S.sessionFile && m.session_file !== S.sessionFile) return;
   if(m.state === "working") S.fbScores = {};
   if(m.stats) S.fbStats = m.stats;
-  if(m.state === "done") S.feedback = m.text;
+  if(m.state === "done"){ S.feedback = m.text; S.fbLines = S.entries.size; }
   if(["done", "error"].includes(m.state)) S.fbBusy = false;
   S.fbLast = m;
   if(TM.kind === "feedback") showFeedback(m);
@@ -5364,11 +5439,15 @@ function openJobPrep(){
   openTool("jobprep", "Prepare for the job", "list");
   $("#toolBody").innerHTML = `<div class="field"><label for="jpAd">Paste the job advert</label>
     <textarea class="input" id="jpAd" rows="7" maxlength="8000" placeholder="Job title, tasks, requirements …"></textarea>
-    <div class="help">It uses your background (Setup › Meeting › About me). The advert is also kept, so the answers in the meeting stress the experience it asks for.</div></div>
+    <div class="help">It uses your background (Setup › Answers › About you). The advert is also kept, so the answers in the meeting stress the experience it asks for.</div></div>
     <div class="input-row"><button class="btn primary" id="jpGo">${icon("sparkles")}Write the sheet</button></div><div id="jpOut" style="margin-top:12px"></div>`;
   $("#jpAd").value = (S.cfg && S.cfg.job_ad) || "";
   $("#toolNote").innerHTML = ""; toolActions([]);
-  let busy = false, last = "";
+  let busy = false;
+  const show = () => {
+    $("#jpOut").innerHTML = `<div ${rtlAttr()} class="rtl-text">${mdLite(S.jpText)}</div>`;
+    toolActions([{icon: "copy", text: "Copy", run: () => copyText(S.jpText, "The sheet was copied.")}]);
+  };
   const jtok = S.jpTok = (S.jpTok || 0) + 1;
   $("#jpGo").onclick = async () => {
     if(busy) return;
@@ -5379,13 +5458,13 @@ function openJobPrep(){
     $("#toolNote").innerHTML = `<span class="spinner"></span>Writing…`; $("#jpOut").innerHTML = "";
     const r = await api("job_prep", {ad});
     busy = false;
-    if(TM.kind !== "jobprep" || S.jpTok !== jtok) return;
+    if(r.ok && typeof r.text === "string") S.jpText = r.text;         // (6.44) kept, also when the window was closed meanwhile
+    if(TM.kind !== "jobprep" || S.jpTok !== jtok){ if(r.ok) toast("ok", "The sheet is ready — Tools › Prepare for the job."); return; }
     $("#jpGo").disabled = false; $("#toolNote").innerHTML = "";
     if(!r.ok){ $("#toolNote").innerHTML = `${icon("alert")}${esc(r.error || "It failed.")}`; return; }
-    last = typeof r.text === "string" ? r.text : "";
-    $("#jpOut").innerHTML = `<div ${rtlAttr()} class="rtl-text">${mdLite(last)}</div>`;
-    toolActions([{icon: "copy", text: "Copy", run: () => copyText(last, "The sheet was copied.")}]);
+    show();
   };
+  if(S.jpText) show();
 }
 
 /* practice interview */
@@ -5558,8 +5637,8 @@ function openSay(){
   if(!featOn("answers")) return toast("info", FEATS.find(f => f[0] === "answers")[1] + " is turned off. Turn it on in Setup › Features.");
   const c = S.cfg || {}, codes = [...new Set([c.answer_language !== "same" ? c.answer_language : null, ...(c.languages || [])].filter(Boolean))];
   openTool("say", "Help me say", "edit");
-  $("#toolBody").innerHTML = `<div class="field"><label for="sayText">What do you want to say? Write it roughly, in any language.</label>
-    <textarea class="input" id="sayText" rows="4" maxlength="800" placeholder="e.g. I have worked with OSPF for five years and set up the whole network at my last company."></textarea></div>
+  $("#toolBody").innerHTML = `<div class="field"><label for="hmText">What do you want to say? Write it roughly, in any language.</label>
+    <textarea class="input" id="hmText" rows="4" maxlength="800" placeholder="e.g. I have worked with OSPF for five years and set up the whole network at my last company."></textarea></div>
     <div class="input-row" style="align-items:center;flex-wrap:wrap">
       <select class="input select" id="sayLang" style="width:auto" aria-label="Language">${'<option value="">Automatic language</option>' + codes.map(x => `<option value="${esc(x)}">${esc(langName(x))}</option>`).join("")}</select>
       <select class="input select" id="sayTone" style="width:auto" aria-label="Tone">${TONES.map(t => `<option value="${t[0]}">${t[1]}</option>`).join("")}</select>
@@ -5567,20 +5646,23 @@ function openSay(){
       <span class="help">Ctrl+Enter</span></div>
     <div id="sayOut"></div>`;
   $("#toolNote").innerHTML = ""; toolActions([]);
+  $("#hmText").value = S.hmDraft || "";
+  $("#hmText").oninput = () => { S.hmDraft = $("#hmText").value; };       // (Esc by accident keeps what was typed)
+  let seq = 0;
   const go = async () => {
-    const text = $("#sayText").value.trim(); if(!text) return $("#sayText").focus();
-    const b = $("#sayGo"); b.disabled = true; $("#sayOut").innerHTML = `<div class="help"><span class="spinner"></span> Writing…</div>`;
+    const text = $("#hmText").value.trim(); if(!text) return $("#hmText").focus();
+    const my = ++seq, b = $("#sayGo"); b.disabled = true; $("#sayOut").innerHTML = `<div class="help"><span class="spinner"></span> Writing…</div>`;
     const r = await api("say", {text, lang: $("#sayLang").value, tone: $("#sayTone").value});
-    if(TM.kind !== "say") return;
+    if(TM.kind !== "say" || my !== seq || !b.isConnected) return;    // (an older answer never replaces a newer one)
     b.disabled = false;
     if(!r.ok){ $("#sayOut").innerHTML = `<div class="result bad">${icon("alert")}<span>${esc(r.error || "It failed.")}</span></div>`; return; }
     $("#sayOut").innerHTML = `<div class="say-out"><div class="say-text" dir="auto">${esc(r.text)}</div>${r.meaning ? `<div class="say-meaning" ${rtlAttr()}>${esc(r.meaning)}</div>` : ""}
-      <div style="margin-top:8px"><button class="btn sm" id="sayCopy">${icon("copy")}Copy</button></div></div>`;
-    $("#sayCopy").onclick = () => copyText(r.text, "Copied.");
+      <div style="margin-top:8px"><button class="btn sm" id="hmCopy">${icon("copy")}Copy</button></div></div>`;
+    $("#hmCopy").onclick = () => copyText(r.text, "Copied.");
   };
   $("#sayGo").onclick = go;
-  $("#sayText").onkeydown = ev => { if(ev.key === "Enter" && (ev.ctrlKey || ev.metaKey)){ ev.preventDefault(); go(); } };
-  setTimeout(() => $("#sayText").focus(), 0);
+  $("#hmText").onkeydown = ev => { if(ev.key === "Enter" && (ev.ctrlKey || ev.metaKey)){ ev.preventDefault(); go(); } };
+  setTimeout(() => $("#hmText").focus(), 0);
 }
 
 /* search in past meetings */

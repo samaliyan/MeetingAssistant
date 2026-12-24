@@ -525,3 +525,60 @@ def test_a_whole_answer_counts_its_real_tokens(app):
         except Exception:
             pass
     assert text == "hello there" and seen and seen[-1].get("tokens") == 4321
+
+
+# ---- 6.44: strict audit ---------------------------------------------------------------------
+def test_no_id_is_used_twice_on_the_page(app):
+    """"Help me say" was dead: its text box had the same id as a line of the say card, and the page took the first."""
+    import collections
+    import re
+    page = open(os.path.join(app.WEB_DIR, "index.html"), encoding="utf-8").read()
+    ids = collections.Counter(re.findall(r'\bid="([A-Za-z][\w-]*)"', page))
+    twice = [k for k, n in ids.items() if n > 1 and k not in ("bigStart", "openFolder", "voskFix")]     # (one of several versions of one box)
+    assert not twice, twice
+
+
+def test_a_service_that_does_not_reply_is_not_asked_twice(app, monkeypatch):
+    a = app.App()
+    eng = a.tool_engine()
+    asked = []
+
+    def chat(client, model, messages, max_tokens, temperature, effort, on_text, wait=None):
+        asked.append((model, wait))
+        if model == "silent":
+            raise app.SlowReply("took too long")
+        return "fine"
+    monkeypatch.setattr(app, "chat_compat", chat)
+    monkeypatch.setattr(a, "get_api", lambda pid=None: object())
+    chain = [("groq", "silent", None), ("groq", "good", None)]
+    assert eng.run_chat(chain, [], 10, 0.2, lambda t: None, hurry=True) == "fine"
+    assert asked == [("silent", 10.0), ("good", 10.0)] or asked == [("silent", 10.0), ("good", None)]
+    asked.clear()
+    assert eng.run_chat(chain, [], 10, 0.2, lambda t: None, hurry=True) == "fine"      # it rests: the next question is quick
+    assert [m for m, _ in asked] == ["good"]
+    asked.clear()
+    monkeypatch.setattr(app, "chat_compat", lambda *x, **k: asked.append(k.get("wait")) or "ok")
+    eng.run_chat([("groq", "only", None)], [], 10, 0.2, lambda t: None, hurry=True)
+    assert asked == [None]                                                               # nothing else: the full time
+
+
+def test_in_person_sentences_end_sooner_than_my_own(app):
+    s = app.Segmenter("me", 16000, 6, lambda *a, **k: None)
+    assert s.end_silence(5) == 1.1 and s.max_len == 20.0
+    s.set_everyone(True)
+    assert s.end_silence(2) == 0.6 and s.end_silence(5) == 0.45 and s.end_silence(9) == 0.35 and s.max_len == 12.0
+    s.set_everyone(False)
+    assert s.end_silence(5) == 1.1 and s.max_len == 20.0
+
+
+def test_my_voice_is_waited_for_when_the_live_text_comes_first(app):
+    import threading
+    a = app.App()
+    v = a.voices
+    t = time.time()
+    rec = {"t0": t, "t_end": t + 3, "who": "me", "spk": 0, "ev": threading.Event(), "emb": None}
+    rec["ev"].set()
+    threading.Timer(0.4, lambda: v.recent.append(rec)).start()
+    assert v.who(t, t + 3) == ("me", 0)
+    t0 = time.time()
+    assert v.who(t + 100, t + 103)[0] == "them" and time.time() - t0 < 1.6               # no sound at all: not for long
