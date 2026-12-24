@@ -2527,9 +2527,11 @@ async function keyTryAsk(){
   if(!r.ok){ endKeyTry(); return toast("warn", r.error || "It failed."); }
   const letters = (r.letters || []).map(id => S.cfg.keys[id]).filter(Boolean).map(keyShow);
   const taken = (r.taken || []).map(id => S.cfg.keys[id]).filter(Boolean).map(keyShow);
-  $("#tryNote").textContent = taken.length ? `Another program holds ${mine(taken.join(", "))}, so it does not work from other programs. Choose another key for it below.`
-    : letters.length ? `${mine(letters.join(", "))} types a letter on your keyboard (AltGr), so it is not used from other programs. Choose another key for it below.`
-    : r.global ? "The keys “From any program” can also be tried while another window is in front." : "Only the keys of this window can be tried now.";
+  const lines = [taken.length ? `Another program holds ${mine(taken.join(", "))}, so it does not work from other programs. Choose another key for it below.`
+    : "", letters.length ? `${mine(letters.join(", "))} types a letter on your keyboard (AltGr), so it is not used from other programs. Choose another key for it below.`
+    : ""].filter(Boolean);
+  if(!lines.length) lines.push(r.global ? "The keys “From any program” can also be tried while another window is in front." : "Only the keys of this window can be tried now.");
+  $("#tryNote").replaceChildren(...lines.map(t => { const d = document.createElement("div"); d.textContent = t; return d; }));
 }
 function startKeyTry(){
   if(S.keyCap) endKeyCap();
@@ -6623,7 +6625,7 @@ function printPdf(skip = new Set(xSkip())){
     <h1>Meeting transcript</h1><div class="t">${esc(new Date(rows[0].t0 * 1000).toLocaleString())}${S.cfg && S.cfg.context && !no("about") ? " · " + esc(S.cfg.context.split("\n")[0]) : ""}</div>
     ${S.summary && !no("summary") ? `<h2>Summary</h2><div dir="auto">${block(S.summary)}</div>` : ""}${S.feedback && !no("coach") ? `<h2>Feedback</h2><div dir="auto">${block(S.feedback)}</div>` : ""}
     ${rows.some(e => e.marked) ? `<h2>Marked moments</h2>${rows.filter(e => e.marked).map(e => `<div class="l">★ <b>${esc(bare(whoOf(e)))}</b> <span class="t">${clock(e.t0)}</span><div dir="auto">${esc(e.text)}</div></div>`).join("")}` : ""}
-    ${!no("my_notes") && S.myNotes && S.myNotes.trim() ? `<h2>My notes</h2><div dir="auto" style="white-space:pre-wrap">${esc(S.myNotes.trim())}</div>` : ""}${S.notesFull && !no("summary") && !(no("my_notes") && (S.myNotes || "").trim()) ? `<h2>Full notes</h2><div dir="auto">${block(S.notesFull)}</div>` : ""}
+    ${!no("my_notes") && S.myNotes && S.myNotes.trim() ? `<h2>My notes</h2><div dir="auto" style="white-space:pre-wrap">${esc(S.myNotes.trim())}</div>` : ""}${S.notesFull && !no("summary") && !no("my_notes") ? `<h2>Full notes</h2><div dir="auto">${block(S.notesFull)}</div>` : ""}
     <h2>Transcript</h2>${rows.map(e => `<div class="l"><b>${e.marked ? "★ " : ""}${esc(bare(whoOf(e)))}</b> <span class="t">${clock(e.t0)}</span><div dir="auto">${esc(e.text)}</div>${e.translation ? `<div class="tr" dir="auto">${esc(e.translation)}</div>` : ""}${e.answer ? `<div class="a" dir="auto">${esc(e.answer)}${e.answer_fa ? `<br>${esc(e.answer_fa)}` : ""}</div>` : ""}</div>`).join("")}</body></html>`;
   const f = document.createElement("iframe");
   f.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0";

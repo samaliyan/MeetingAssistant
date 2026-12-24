@@ -13618,7 +13618,7 @@ class ExportView:
 
     def own_notes_gone(self):
         """Full notes are written along the user's own notes and repeat them: they go together."""
-        return "my_notes" in self.skip and bool((getattr(self.session, "my_notes", "") or "").strip())
+        return "my_notes" in self.skip                       # (also when the notes were emptied after the full notes)
 
     def _rows(self, rows):
         """(a question read from the screen stands between the lines too)"""

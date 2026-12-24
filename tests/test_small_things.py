@@ -38,6 +38,13 @@ def test_a_part_left_out_is_in_no_file(app, part):
     assert s.ordered()[0]["translation"] == "TRANSLATED" and s.my_notes == "PRIVATE" and s.ordered()[0]["marked"]   # not changed
 
 
+def test_full_notes_go_with_the_own_notes_even_when_those_were_emptied(app):
+    s = full_session(app)
+    s.my_notes = ""
+    for fmt in ("docx", "txt", "json"):
+        assert "FULLNOTES" not in app.export_bytes(s, fmt, ["my_notes"], preview=True).decode("utf-8")
+
+
 def test_everything_by_default_and_unknown_parts(app):
     s = full_session(app)
     assert json.loads(app.export_bytes(s, "json")) == json.loads(json.dumps(s.state()))
