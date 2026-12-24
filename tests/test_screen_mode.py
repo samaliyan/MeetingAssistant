@@ -38,7 +38,7 @@ def test_page_and_program_agree_on_screen_mode(app):
 def screen_app(app, monkeypatch):
     a = app.App()
     a.cfg.update(app.sanitize(dict(a.cfg, work_mode="screen", api_key="gsk_" + "s" * 40,
-                                   context="CCNA practice exam, multiple choice")))
+                                   context="CCNA practice exam, multiple choice", screen_told="groq")))
     monkeypatch.setattr(app, "pyaudio", None)                         # screen mode needs no audio library at all
     monkeypatch.setattr(a, "preflight", lambda: "")
     monkeypatch.setattr(app, "SCREEN_CAPTURE", True)

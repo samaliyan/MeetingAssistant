@@ -3,6 +3,7 @@ again) and the layout of the answer (the question in my language, the answer, wh
 
 The Windows parts (taking the picture, the window where the box is drawn) are replaced by fakes here; they are
 checked on a real Windows machine by tests/win_area_check.py."""
+import time
 import struct
 import zlib
 
@@ -140,6 +141,7 @@ FRONT_WIN = (100, 50, 1200, 800)
 @pytest.fixture
 def job(app, monkeypatch):
     a = app.App()
+    a.screen_notice = lambda *x, **k: None                           # (the notice before the first picture: own tests below)
     calls = {"grab": [], "pick": [], "read": [], "events": []}
     front = {"win": FRONT_WIN}
 
@@ -389,3 +391,31 @@ def test_prompt_after_review(app):
     assert "NO_REPLY" not in app.screen_prompt(c)
     p = app.screen_prompt(app.sanitize({"my_language": "fa", "languages": ["en"]}))
     assert "translated too" in p and "option texts" not in p
+
+
+def test_the_user_is_told_which_service_gets_the_picture_before_the_first_one(app, monkeypatch):
+    a = app.App()
+    jobs = []
+    monkeypatch.setattr(app, "SCREEN_CAPTURE", True)
+    monkeypatch.setattr(a, "vision_target", lambda quick=False: (a.cfg["screen_provider"] or "groq", ""))
+
+    def fake(*x):
+        jobs.append(x)
+        a.screen_busy = False
+    monkeypatch.setattr(a, "_screen_job", fake)
+
+    def ran(n):
+        end = time.time() + 2
+        while len(jobs) < n and time.time() < end:
+            time.sleep(0.01)
+        time.sleep(0.05)
+        return len(jobs) == n
+    r = a.api_screen()                                               # from the window: the page asks
+    assert not r["ok"] and r["need_ok"] == "groq" and r["service"] and ran(0) and not a.screen_busy
+    assert a.api_screen(told="groq")["ok"] and ran(1)
+    assert a.api_screen()["ok"] and ran(2)                           # asked once
+    a.cfg["screen_provider"] = "other"                               # another service: asked again, now by a key
+    r = a.api_screen(now=True, from_key=True)
+    assert not r["ok"] and "Nothing was sent" in r["error"] and ran(2)
+    assert not a.api_screen(told="groq")["ok"] and ran(2)            # (agreed to another service than this one)
+    assert a.api_screen(now=True, from_key=True)["ok"] and ran(3) and a.cfg["screen_told"] == "other"

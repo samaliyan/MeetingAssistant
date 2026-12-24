@@ -23,7 +23,7 @@ def test_bad_values_are_fixed(app):
 
 
 def test_answer_lines_is_on_by_default_and_can_be_turned_off(app):
-    """6.40: the answer is shown one sentence per line; the switch in Setup › Answers turns it off."""
+    """6.40: the answer is shown one sentence per line; the switch in Setup › Me & answers turns it off."""
     assert app.sanitize({})["answer_lines"] is True
     assert app.sanitize({"answer_lines": False})["answer_lines"] is False
     page = open(os.path.join(app.WEB_DIR, "index.html"), encoding="utf-8").read()
@@ -842,6 +842,63 @@ def test_the_search_snippet_holds_the_word_in_text_with_vowel_marks(app, tmp_pat
     (tmp_path / "meeting_2026-01-01_10-00-00.md").write_text("# M\n\n**[10:00:00] Them:** " + body + "\n", encoding="utf-8")
     hits, _ = app.search_meetings(str(tmp_path), "budget", 0, now=datetime.datetime(2026, 1, 5))
     assert "budget" in hits[0]["text"]
+
+
+def test_a_meeting_that_cannot_be_saved_gets_a_copy_elsewhere(app, monkeypatch, tmp_path):
+    a = app.App()
+    s = app.Session(a.cfg)
+    s.add("them", time.time(), time.time(), "hello there", "en", [1])
+    a.last_session = s
+    assert a.api_save_copy()["none"]                                         # nothing is waiting
+    real = app.os.replace
+
+    def full(*x):
+        raise OSError(28, "No space left on device")
+    monkeypatch.setattr(app.os, "replace", full)
+    s.dirty = True
+    s.save_if_dirty()
+    (tmp_path / "Documents").mkdir()
+    monkeypatch.setattr(app.os.path, "expanduser", lambda p: str(tmp_path))
+    monkeypatch.setattr(app.os, "replace", full)
+    r = a.api_save_copy()
+    monkeypatch.setattr(app.os, "replace", real)
+    assert r["ok"] and "Documents" in r["path"] and "hello there" in open(r["path"], encoding="utf-8").read()
+
+
+def test_one_part_can_be_tested_alone(app, stt):
+    a, eng, *_ = stt
+    rows = a.api_test_services(task="stt")["results"]
+    assert [r["task"] for r in rows] == ["stt"]
+
+
+def test_every_link_into_setup_leads_somewhere():
+    """6.45: five tabs; the old tab names still open their box."""
+    import re
+    page = open("web/index.html", encoding="utf-8").read()
+    panes, subs = set(re.findall(r'data-pane="(\w+)"', page)), set(re.findall(r'data-sub="(\w+)"', page))
+    assert panes == set(re.findall(r'data-tab="(\w+)"', page)) == {"meeting", "answers", "audio", "connection", "more"}
+    assert subs == {"features", "display", "overlay", "keys", "log"}
+    assert set(re.findall(r'(?:openDrawer|selectTab)\("(\w+)"\)', page)) <= panes | subs
+    for text in (page, open("app.py", encoding="utf-8").read()):
+        assert not re.search(r"Setup › (Features|Display|Keys|Log|Audio|Answers)\b", text)
+
+
+def test_an_earlier_copy_survives_a_later_one_that_fails_and_every_waiting_meeting_is_copied(app, monkeypatch, tmp_path):
+    a = app.App()
+    monkeypatch.setattr(app.os.path, "expanduser", lambda p: str(tmp_path))
+    (tmp_path / "Documents").mkdir()
+    old, new = app.Session(a.cfg), app.Session(a.cfg)
+    old.path, new.path = str(tmp_path / "old.md"), str(tmp_path / "new.md")
+    for s, t in ((old, "OLD TEXT"), (new, "NEW TEXT")):
+        s.save_bad, s.unsaved_text = True, t
+    a.session, a.older = new, {old: 0}
+    assert a.api_save_copy()["ok"]
+    docs = tmp_path / "Documents"
+    assert (docs / "old_copy.md").read_text() == "OLD TEXT" and (docs / "new_copy.md").read_text() == "NEW TEXT"
+    monkeypatch.setattr(app.os, "fsync", lambda fd: (_ for _ in ()).throw(OSError(28, "No space left on device")))
+    old.unsaved_text = "OLD TEXT and more"
+    assert not a.api_save_copy()["ok"]
+    assert (docs / "old_copy.md").read_text() == "OLD TEXT" and not list(tmp_path.rglob("*.tmp"))
 
 
 def test_the_teaching_tip_never_covers_the_answer_in_the_overlay():

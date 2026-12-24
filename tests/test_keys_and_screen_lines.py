@@ -1,4 +1,4 @@
-"""6.37: every key can be changed (Setup › Keys), Read my screen offers a choice first, and during a meeting a question
+"""6.37: every key can be changed (Setup › More › Keys), Read my screen offers a choice first, and during a meeting a question
 read from the screen becomes a line of the transcript with its translation and answer (the answer panel shows it)."""
 import time
 
@@ -121,7 +121,7 @@ def test_key_names_in_messages(app):
 def test_page_takes_keys_from_the_settings(app):
     import os
     page = open(os.path.join(app.WEB_DIR, "index.html"), encoding="utf-8").read()
-    assert 'data-pane="keys"' in page and 'data-tab="keys"' in page and "function startKeyCap" in page
+    assert 'data-sub="keys"' in page and 'data-tab="more"' in page and "function startKeyCap" in page
     assert "function winAction" in page and "function comboOf" in page and 'api("keys_pause"' in page
     # no key is written into the page any more: they come from the settings
     for old in ("<kbd>F9</kbd>", "<kbd>F2</kbd>", "<kbd>F3</kbd>", "(F7)", "(F8)", "Ctrl+Alt+O to", "F6 ends"):
