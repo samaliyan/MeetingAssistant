@@ -158,6 +158,7 @@ PORT_FILE = os.path.join(DATA_DIR, ".port")
 LAST_MEETING = os.path.join(DATA_DIR, ".last_meeting.json")   # lets "Continue" work after a restart too
 STREAM_EVERY = 0.15              # streamed text is sent to the window at most this often (s): it looks the same, costs
 STREAM_EVERY_ANSWER = 0.1        # far less work in a long meeting (the answer a little more often: it is read live)
+_last_meeting_lock = threading.Lock()
 LAST_OWNER = [None]               # (start time, file) of the meeting kept there: an older meeting never replaces it
 BASE_URL = os.environ.get("MA_BASE_URL", "https://api.groq.com/openai/v1")
 try:
@@ -1122,7 +1123,7 @@ def sanitize(cfg):
     out["glossary"] = out["glossary"][:3000]
     out["job_ad"] = out["job_ad"][:8000]
     sp = re.sub(r"[^a-z0-9_-]", "", out["screen_provider"].lower())[:40]
-    out["screen_provider"] = sp if sp in ("", "groq", "llm") or sp in ids else ""
+    out["screen_provider"] = sp          # (6.44: also a removed one. "" = automatic would send pictures to another service)
     out["screen_model"] = out["screen_model"].strip()[:120]
     old_shift = out["hotkeys"] == "ctrl_alt_shift"             # (before 6.37: one choice for all the keys)
     out["keys"] = clean_keys(cfg.get("keys"), shift=old_shift)
@@ -8096,9 +8097,15 @@ class Session:
         else:
             self.state_dirty = True
 
+    state_bad = False
+
     def _save_state(self, rows):
         if self.recording or not rows:
             return
+        with _last_meeting_lock:                                 # (one file for every meeting: a late review and a new meeting)
+            self._write_state()
+
+    def _write_state(self):
         me = (self.started.timestamp(), self.path)
         own = LAST_OWNER[0]
         if own and own[1] != self.path and own[0] > me[0] and own[0] < time.time() + 3600 and os.path.exists(LAST_MEETING):
@@ -8112,9 +8119,12 @@ class Session:
                 os.fsync(f.fileno())                            # on the disk before it replaces the last good copy
             os.replace(tmp, LAST_MEETING)
             LAST_OWNER[0] = me
+            self.state_bad = False
             self.state_every = 5.0 if time.time() - self.state_t < 1.0 else 20.0   # (a really slow disk: less often)
         except (OSError, TypeError, ValueError) as e:
-            log("could not keep the meeting for 'Continue':", short(e), level="debug")
+            self.state_dirty = True                             # (6.44) tried again at the next save, also when nobody speaks
+            log("could not keep the meeting for 'Continue':", short(e), level="debug" if self.state_bad else "warn")
+            self.state_bad = True
 
 
 # ----------------------------------------------------------------------------
@@ -9205,7 +9215,7 @@ def search_meetings(folder, query, days=90, limit=40, now=None):
     except OSError:
         return [], 0
     cutoff = now - datetime.timedelta(days=days) if days else None
-    hits, checked = [], 0
+    hits, checked, full = [], 0, 0
     for n in names[:600]:
         when = meeting_file_date(n)
         if when is None or (cutoff and when < cutoff):
@@ -9224,9 +9234,19 @@ def search_meetings(folder, query, days=90, limit=40, now=None):
             got = sum(1 for w in words if w in f)
             if got == 0:
                 continue
+            body = body.strip()
+            if len(body) > 700:                               # (6.44) the part around the word, not always the beginning
+                at = min((i for i in (fold(body).find(w) for w in words) if i >= 0), default=0)
+                body = ("…" if at > 200 else "") + body[max(0, at - 200):at + 500]
+            full += got == len(words)
             hits.append({"score": got / len(words), "all": got == len(words), "file": n,
                          "date": when.strftime("%Y-%m-%d %H:%M"), "time": tm, "who": who, "kind": kind,
-                         "text": body.strip()[:700], "_w": when.timestamp()})
+                         "text": body[:700], "_w": when.timestamp()})
+        if full >= limit:                                     # the newest meetings already fill the list
+            break
+        if len(hits) > 4000:                                  # (partial matches: only the best can still be shown)
+            hits.sort(key=lambda h: (-h["score"], -h["_w"]))
+            del hits[2000:]
     if any(h["all"] for h in hits):
         hits = [h for h in hits if h["all"]]
     else:
@@ -10296,17 +10316,19 @@ class Engine:
         if prov and prov.get("kind") == "live":
             # sentences go elsewhere only if the live service fails: the local model if it is there, else Groq
             pid, model = ("local", "") if LOCAL.state in ("ready", "loading") else ("groq", "")
+        # (6.44) Groq only when it was chosen, or as the backup that is switched on. Before, with a local model chosen the
+        # microphone went to Groq first (a key was enough), and with the backup off Groq still stepped in.
+        groq_ok = bool(c["api_key"]) and (c["stt_provider"] == "groq" or c["use_backup"])
         if pid == "local":
-            if source == "me" and c["api_key"]:
-                out += [("groq", m) for m in WHISPER_MODELS["me"]]    # keeps the local model free for the other side
             if LOCAL.state in ("ready", "loading"):
                 out.append(("local", ""))
         elif pid != "groq" and model and prov:
             out.append((pid, model))
         elif pid == "groq" and model:
             out.append(("groq", model))
-        if c["api_key"] and (pid == "groq" or c["use_backup"] or not out):
-            out += [("groq", m) for m in WHISPER_MODELS[source] if ("groq", m) not in out]
+        if not groq_ok:
+            return [t for t in out if t[0] != "groq"]
+        out += [("groq", m) for m in WHISPER_MODELS[source] if ("groq", m) not in out]
         return out
 
     def _usable(self, target, dur, now):
@@ -10902,7 +10924,7 @@ class Engine:
             out.append((pid, model, effort_for(model)))
         elif pid == "groq" and model:
             out.append(("groq", model, effort_for(model)))
-        if c["api_key"] and (pid == "groq" or c["use_backup"] or not out):
+        if c["api_key"] and (pid == "groq" or c["use_backup"]):    # (6.44: never when the backup is off)
             auto = TRANSLATE_CHAIN if task == "tr" else ANSWER_CHAINS[c["answer_mode"]]
             out += [("groq", m, e) for m, e in auto if not any(o[:2] == ("groq", m) for o in out)]
             out += [("groq", m, effort_for(m)) for m in self.app.groq_extra if not any(o[:2] == ("groq", m) for o in out)]
@@ -13417,7 +13439,7 @@ class App:
                 ok, why = False, f"choose a model for {name} (press its Test, then 'Use it for…')"
             else:
                 ok = True
-            fallback = not ok and bool(c["api_key"])        # Groq takes over automatically
+            fallback = not ok and bool(c["api_key"]) and bool(c["use_backup"])     # Groq takes over (only as the backup that is on)
             out[t] = {"label": TASKS[t], "service": "Groq" if fallback else name, "model": "" if fallback else model,
                       "ok": ok or fallback, "fallback": fallback, "why": why,
                       "backup": ok and pid != "groq" and c["use_backup"] and bool(c["api_key"])}
@@ -13590,8 +13612,9 @@ class App:
         self.preflight_fail = 0.0
         return ""
 
-    def api_start(self, resume=False):
-        """resume=True: go on with the last meeting (same file, same transcript) instead of a new one."""
+    def api_start(self, resume=False, mode=""):
+        """mode: the mode the window shows. If the settings say another one, nothing is opened (6.44: Start pressed right
+        after "Screen" still opened the microphone). resume=True: go on with the last meeting (same file, same transcript) instead of a new one."""
         if not self.running and not self.stopping and not self.missing_tasks(self.needed_tasks(at_start=True)):
             bad = self.preflight()
             if bad:
@@ -13600,6 +13623,8 @@ class App:
             if self.running:
                 return {"ok": True}
             c = self.cfg
+            if mode and mode != c["work_mode"]:
+                return {"ok": False, "error": "The mode was still being changed, so nothing was started. Press Start again."}
             missing = self.missing_tasks(self.needed_tasks(at_start=True))
             if missing:
                 return {"ok": False, "error": "setup", "missing": missing}
@@ -13865,6 +13890,9 @@ class App:
                     self.hub.toast("warn", f"Meeting saved, but the last {lost[0]} sentence(s) ({lost[1]:.0f} s of speech) "
                                            "could not be written: no speech-to-text service answered in time."
                                            + (" The meeting sound is kept." if ar is not None else ""))
+                elif getattr(session, "save_bad", False):
+                    self.hub.toast("error", "The meeting could NOT be saved to its file yet. Free some space or check the folder, and keep "
+                                            "the program open: it tries again.")
                 else:
                     self.hub.toast("ok", "Meeting saved.")
                 self._gpu_reload_if_waiting()
@@ -14147,9 +14175,11 @@ class App:
             bool(self.provider(x).get("api_key")) and self.provider(x).get("kind") != "live"
         if pid in ("llm", "local"):
             raise APIError("The local model cannot read pictures. Choose an online service in Setup › Services › Reading the screen.")
-        if not pid or not usable(pid):
-            if model and pid:
-                model = ""  # the chosen service cannot be used: its model name does not fit another service
+        if pid and not usable(pid):                    # (6.44) a picture never goes to another service than the chosen one
+            name = (self.provider(pid) or {}).get("name", "The chosen service")
+            raise APIError(f"{name} is chosen for reading the screen, but it cannot be used (removed, or no API key). "
+                           "Choose another one in Setup › Services › Reading the screen.")
+        if not pid:
             pid = next((x for x in [c["ans_provider"], "groq"] + [p["id"] for p in c["providers"]] if usable(x)), "")
         if not pid:
             raise APIError("Reading the screen needs an online AI service with an API key (Groq, OpenAI, Gemini …). "
@@ -14284,7 +14314,10 @@ class App:
                         except OSError as e:
                             log("the area to read was not saved:", short(e, 100), level="warn")
                 return screen_png(w, h, data), "the area you drew"
-            if mode == "window" and rects["front_window"]:
+            if mode == "window" and not rects["front_window"]:       # (6.44: the whole screen was read and sent instead)
+                raise APIError("No window is in front, so nothing was read. Click the window you want read and try again, "
+                               "or choose Draw an area.")
+            if mode == "window":
                 r = rects["front_window"]
                 return screen_png(r[2], r[3], grab_rect(r)), "the window in front"
             r = rects["front_monitor"]
@@ -14297,7 +14330,7 @@ class App:
             c = self.cfg
             chosen = c.get("screen_area_mode", "screen")
             mode = what or chosen
-            self.vision_target(quick=True)            # no service for pictures: said before the countdown and the box
+            to = self.vision_target(quick=True)[0]    # no service for pictures: said before the countdown and the box
             saved = parse_area(c.get("screen_area")) if mode == "same" and not new_area else None
             draw = new_area or mode == "area" or (mode == "same" and not saved)
             keep = mode == "same" or (new_area and chosen == "same")
@@ -14320,6 +14353,8 @@ class App:
                 return
             png, what_read = got
             pid, model = self.vision_target()
+            if pid != to:                             # (6.44: changed in Setup while the box was drawn)
+                raise APIError("The service that reads the screen was changed meanwhile, so nothing was sent. Try again.")
             live = self.live_engine()
             my_name = lang_name(c["my_language"])
             if live and not feat(c, "answers"):
@@ -14864,6 +14899,8 @@ class App:
                 return {"ok": False, "stale": True, "error": "These notes belong to another meeting: they were not saved."}
         s.set_notes(mine=str(text or ""))
         self._session_changed(s)
+        if getattr(s, "save_bad", False):
+            return {"ok": False, "error": "Your notes are not on the disk yet: the meeting file cannot be written now. It is tried again."}
         return {"ok": True, "session_file": s.path}
 
     def api_notes_full(self):

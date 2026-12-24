@@ -3,6 +3,7 @@ import json
 import os
 import time
 
+import datetime
 import pytest
 
 
@@ -721,3 +722,75 @@ def test_stop_does_not_wait_for_sentences_nobody_can_write(app, stt):
     t = time.time()
     eng.finish(timeout=25)
     assert time.time() - t < 6
+
+
+def test_sound_goes_only_where_it_was_chosen(app, stt, monkeypatch):
+    a, eng, *_ = stt
+    a.cfg.update(stt_provider="local", stt_model="", use_backup=False)
+    monkeypatch.setattr(app.LOCAL, "state", "ready")
+    for who in ("me", "them"):
+        assert eng.stt_targets(who) == [("local", "")]                      # a Groq key alone sends nothing
+    monkeypatch.setattr(app.LOCAL, "state", "error")
+    assert eng.stt_targets("me") == []
+    a.cfg["use_backup"] = True
+    monkeypatch.setattr(app.LOCAL, "state", "ready")
+    assert eng.stt_targets("me")[0] == ("local", "") and eng.stt_targets("me")[1][0] == "groq"
+    a.cfg.update(stt_provider="groq", use_backup=False)
+    assert eng.stt_targets("them")[0][0] == "groq"                          # Groq itself chosen
+
+
+def test_text_goes_to_groq_only_as_the_backup_that_is_on(app, stt):
+    a, eng, *_ = stt
+    a.cfg.update(ans_provider="llm", ans_model="", llm_model="", use_backup=False)
+    assert eng.chat_targets("ans") == []
+    assert not a.task_status()["ans"]["ok"]
+    a.cfg["use_backup"] = True
+    assert eng.chat_targets("ans")[0][0] == "groq"
+
+
+def test_a_picture_never_goes_to_another_service(app, stt):
+    a, *_ = stt
+    a.cfg.update(screen_provider="gone", screen_model="x")
+    with pytest.raises(app.APIError):
+        a.vision_target(quick=True)
+
+
+def test_removing_the_screen_service_does_not_choose_another(app, stt, monkeypatch):
+    a, *_ = stt
+    a.cfg.update(screen_provider="mine", screen_model="x")
+    monkeypatch.setattr(a, "_save_and_publish", lambda *x, **k: {"ok": True})
+    a.api_remove_provider("mine")
+    a.cfg.update(app.sanitize(dict(a.cfg)))                                 # (also after a restart)
+    with pytest.raises(app.APIError):
+        a.vision_target(quick=True)
+
+
+def test_start_refuses_another_mode_than_the_window_shows(app, stt, monkeypatch):
+    a, *_ = stt
+    monkeypatch.setattr(a, "preflight", lambda: "")
+    a.cfg["work_mode"] = "meeting"
+    r = a.api_start(mode="screen")
+    assert not r["ok"] and "mode" in r["error"] and not a.running
+
+
+def test_the_continue_copy_is_tried_again_after_a_full_disk(app, monkeypatch):
+    s = app.Session(app.App().cfg)
+    real = app.os.replace
+
+    def full(*x):
+        raise OSError(28, "No space left on device")
+    monkeypatch.setattr(app.os, "replace", full)
+    s._save_state([1])
+    assert s.state_dirty
+    monkeypatch.setattr(app.os, "replace", real)
+
+
+def test_search_stops_when_the_list_is_full_and_shows_the_word(app, tmp_path):
+    long = "x " * 600 + "budget is approved"
+    for d in (1, 2, 3):
+        (tmp_path / f"meeting_2026-01-0{d}_10-00-00.md").write_text(
+            "# M\n\n" + "".join(f"**[10:00:{i:02d}] Them:** {long} {i}\n\n" for i in range(50)), encoding="utf-8")
+    now = datetime.datetime(2026, 1, 5)
+    hits, n = app.search_meetings(str(tmp_path), "budget", 0, limit=40, now=now)
+    assert n == 1 and len(hits) == 40 and hits[0]["date"].startswith("2026-01-03")
+    assert "budget" in hits[0]["text"]

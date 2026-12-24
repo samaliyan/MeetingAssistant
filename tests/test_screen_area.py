@@ -191,9 +191,11 @@ def test_window_in_front(job):
     a._screen_job()
     assert calls["grab"] == [FRONT_WIN] and calls["read"][0][0] == (1200, 800)
     calls["grab"].clear()
-    calls["front"]["win"] = None                                       # desktop or taskbar in front: the whole screen
+    calls["read"].clear()
+    calls["front"]["win"] = None                        # desktop or taskbar in front: nothing is read (never the whole screen instead)
     a._screen_job()
-    assert calls["grab"] == [FRONT_MON]
+    assert calls["grab"] == [] and calls["read"] == []
+    assert "No window is in front" in " ".join(str(kw) for k, kw in calls["events"])
 
 
 def test_area_drawn_each_time(job):

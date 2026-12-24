@@ -523,7 +523,7 @@ body.drawer-open .toasts{right:calc(min(560px,100vw) + 16px)}   /* never on top 
 .drawer-head h2{margin:0;font-size:1.15rem;flex:1}
 .saved{font-size:.78rem;color:var(--muted);display:inline-flex;gap:5px;align-items:center}
 .saved.show{color:var(--ok)}
-.tabs{display:flex;gap:0;padding:12px 10px 0;border-bottom:1px solid var(--border);overflow-x:auto}
+.tabs{display:flex;flex-wrap:wrap;gap:0;padding:12px 10px 0;border-bottom:1px solid var(--border)}
 .tab{border:0;background:none;padding:9px 9px;font-weight:600;font-size:.86rem;color:var(--muted);border-bottom:2px solid transparent;margin-bottom:-1px;white-space:nowrap;display:inline-flex;gap:6px;align-items:center}
 .tab:hover{color:var(--text)}
 .tab.active{color:var(--accent);border-bottom-color:var(--accent)}
@@ -999,7 +999,7 @@ body.capturing #sbDelay,body.capturing #sbUsage{display:none}
   .topbar{padding:8px 10px;gap:8px}
   .layout{padding:8px;gap:8px}
 }
-.toolpop{position:absolute;right:12px;top:50px;z-index:20;min-width:270px;background:var(--surface);border:1px solid var(--border);border-radius:12px;box-shadow:var(--shadow-lg);padding:6px;display:flex;flex-direction:column;gap:2px}
+.toolpop{overflow-y:auto;overscroll-behavior:contain;position:absolute;right:12px;top:50px;z-index:20;min-width:270px;background:var(--surface);border:1px solid var(--border);border-radius:12px;box-shadow:var(--shadow-lg);padding:6px;display:flex;flex-direction:column;gap:2px}
 .toolpop button{display:flex;align-items:center;gap:10px;border:0;background:transparent;border-radius:9px;padding:9px 10px;text-align:left;font-size:.88rem;font-weight:600;color:var(--text)}
 .toolpop button:hover:not(:disabled){background:var(--surface-2)}
 .toolpop button:disabled{opacity:.45}
@@ -1752,7 +1752,7 @@ const S = {
 };
 
 // actions that really take long (they run tests or wait for services); everything else answers quickly
-const SLOW_API = {hide_test: 30, glossary_suggest: 120, recording_link: 60, model_news: 90, selfcheck: 90, job_prep: 120, practice_questions: 120, practice_grade: 120, practice_spoken: 60, check_models: 90, test_services: 240, local_test: 360, provider_test: 120, save_provider: 120, credit: 90,
+const SLOW_API = {hide_test: 30, glossary_suggest: 120, recording_link: 60, model_news: 90, selfcheck: 90, job_prep: 120, practice_questions: 120, practice_grade: 120, practice_spoken: 60, check_models: 90, test_services: 960, local_test: 360, provider_test: 120, save_provider: 120, credit: 90,
                   audio_check: 90, test_proxy: 60, test_connection: 60, local_delete: 60, stop: 60, start: 60,
                   say: 75, search_meetings: 75, export: 60, about_file: 60};
 async function api(name, body={}){
@@ -2209,7 +2209,11 @@ async function toggleRun(resume){
   if(resume === true && (S.running || !S.resume)) return;
   S.busy = true; renderRunning();
   let r;
-  try{ r = await api(S.running ? "stop" : "start", resume === true ? {resume: true} : {}); }
+  try{
+    if(S.running) r = await api("stop");                     // (Stop never waits for anything)
+    else if(!await settingsReady()) r = {ok: false, error: "Your last change in Setup is not saved yet, so nothing was started. Press Start again in a moment."};
+    else r = await api("start", Object.assign({mode: curMode()}, resume === true ? {resume: true} : {}));
+  }
   finally{ S.busy = false; renderRunning(); }
   if(!r.ok){
     if(r.error === "setup"){ openDrawer("connection"); toast("warn", "Setup is not complete: " + (r.missing || []).join("; ") + ". Add Groq (free) or another service."); }
@@ -3488,7 +3492,7 @@ function fitQ(){
   q.classList.remove("tight", "tighter");
   if(q.classList.contains("open") || !b.clientHeight) return;
   const room = b.clientHeight * 0.42;
-  if(q.offsetHeight > room){ q.classList.add("tight"); if(q.offsetHeight > room) q.classList.add("tighter"); }
+  if(q.offsetHeight > room){ q.classList.add("tight"); if(q.offsetHeight > room && q.querySelector(".q-fa")) q.classList.add("tighter"); }
 }
 window.addEventListener("resize", () => requestAnimationFrame(fitQ));
 function updMore(){                                   // more text below: a fade, and in the overlay a small sign with the key
@@ -3984,6 +3988,7 @@ function closeDrawer(){
   if(wasOpen){ if(S.running) document.activeElement?.blur?.(); else $("#setupBtn").focus({preventScroll: true, focusVisible: false}); }
 }
 function selectTab(name){
+  if(name !== S.lastTab) document.querySelector(".drawer-body").scrollTop = 0;      // (6.44: a new tab begins at its top)
   S.lastTab = name;
   $$(".tab").forEach(t => { t.classList.toggle("active", t.dataset.tab === name); t.setAttribute("aria-pressed", t.dataset.tab === name ? "true" : "false"); });
   $$(".pane").forEach(p => p.classList.toggle("active", p.dataset.pane === name));
@@ -4049,7 +4054,19 @@ function queueSave(obj){
   Object.assign(pendingSave, obj);
   clearTimeout(saveTimer);
   $("#savedState").className = "saved"; $("#savedState").textContent = "Saving…";
-  saveTimer = setTimeout(async () => {
+  saveTimer = setTimeout(saveNow, saveFails ? 3000 : 450);
+}
+/* (6.44) one save after the other, so an older one never lands last; Start waits for them (settingsReady) */
+let saveChain = Promise.resolve();
+const provFlush = {};
+function saveNow(){ clearTimeout(saveTimer); return saveChain = saveChain.then(sendSave, sendSave); }
+async function settingsReady(){
+  await Promise.all(Object.values(provFlush).map(f => f()));
+  await saveNow();
+  return !Object.keys(pendingSave).length;
+}
+async function sendSave(){
+    if(!Object.keys(pendingSave).length) return;
     const body = pendingSave; pendingSave = {}; inflightSave = Object.assign({}, inflightSave, body);
     const r = await api("save_config", body);
     for(const k of Object.keys(body)) if(inflightSave[k] === body[k]) delete inflightSave[k];
@@ -4062,7 +4079,6 @@ function queueSave(obj){
       if(saveFails === 1) toast("error", (r.error || "Could not save.") + " Retrying…");
       if(saveFails <= 5) queueSave({}); else { $("#savedState").textContent = "Not saved"; toast("error", "Settings could not be saved. Check the log."); }
     }
-  }, saveFails ? 3000 : 450);
 }
 $$("[data-key]").forEach(el => {
   const k = el.dataset.key;
@@ -4206,20 +4222,24 @@ function renderProviders(){
         // every field typed meanwhile is kept and sent together (one change never cancels another)
         provPending[p.id] = Object.assign(provPending[p.id] || {}, fields);
         clearTimeout(provTimers[p.id]);
-        provTimers[p.id] = setTimeout(async () => {
+        const go = async () => {
+          clearTimeout(provTimers[p.id]); delete provFlush[p.id];
+          if(!provPending[p.id]) return;
           const all = provPending[p.id] || {}; delete provPending[p.id];
           const r = await api("save_provider", {id: p.id, ...all});
           if(r.ok){ S.cfg = r.config; if(all.api_key){ card.querySelector(".key").value = ""; } renderServices(); }
           else { provPending[p.id] = Object.assign(all, provPending[p.id] || {}); toast("error", r.error || "Could not save."); }
-        }, delay);
+        };
+        provFlush[p.id] = go; provTimers[p.id] = setTimeout(go, delay);
       };
       card.querySelector(".name").oninput = e => save({name: e.target.value});
       card.querySelector(".url").oninput = e => save({base_url: e.target.value}, 700);
       card.querySelector(".key").oninput = e => { if(e.target.value.trim().length >= 8) save({api_key: e.target.value.trim()}, 700); };
       card.querySelector(".px").onchange = e => save({use_proxy: e.target.checked}, 0);
       card.querySelector(".rm").onclick = async () => {
-        if(!confirm(`Remove ${card.querySelector(".name").value}?`)) return;
-        clearTimeout(provTimers[p.id]); delete provPending[p.id];   // a late save must not bring it back
+        const jobs = usedFor(p.id), to = S.cfg.has_key ? "Groq, an online service" : "";
+        if(!confirm(`Remove ${card.querySelector(".name").value}?` + (jobs.length ? `\n\nIt does now: ${jobs.join(", ")}.\n` + (to ? `After this, ${to}, does it and gets that data.` : "After this, nothing does it until you choose another service.") : ""))) return;
+        clearTimeout(provTimers[p.id]); delete provPending[p.id]; delete provFlush[p.id];   // a late save must not bring it back
         const r = await api("remove_provider", {id: p.id});
         if(r.ok){ S.cfg = r.config; renderServices(); } else toast("error", r.error || "Could not remove it.");
       };
@@ -4612,6 +4632,8 @@ function renderLocal(){
   const gs = box.querySelector("#getSmaller");
   if(gs) gs.onclick = () => { $("#localCatalog").value = b.smaller; $("#localDl").click(); };
   box.querySelectorAll("#localRole [data-val]").forEach(btn => btn.onclick = async () => {
+    if(localRole() === "all" && btn.dataset.val !== "all" && S.cfg.has_key &&
+       !confirm("Now all sound stays on this computer.\n\nAfter this change the sound of the meeting is sent to Groq, an online service, for the " + (btn.dataset.val === "preview" ? "final text" : "text") + ". Continue?")) return;
     const r = await api("local_use", {role: btn.dataset.val});
     if(r.ok){ S.cfg = r.config; applyLocalState(r); renderAssign(); renderSttMode(); renderRates(); }
     else toast("error", r.error || "Could not change it. Look at Setup › Log for the reason.");
@@ -5077,7 +5099,16 @@ $("#toolModal").onmousedown = ev => { toolDown = ev.target; };
 $("#toolModal").onclick = ev => { if(ev.target.id === "toolModal" && toolDown === ev.target) closeTool(); };   // a text selection that ends outside the card does not close it
 
 /* the tools menu */
-$("#toolsBtn").onclick = ev => { ev.stopPropagation(); renderToolBtns(); $("#toolPop").hidden = !$("#toolPop").hidden; };
+$("#toolsBtn").onclick = ev => { ev.stopPropagation(); renderToolBtns(); const p = $("#toolPop"); p.hidden = !p.hidden; if(!p.hidden) placeTools(); };
+/* (6.44) in a small window the last tools were below the edge: the menu fits the window, and opens upwards when there is more room */
+function placeTools(){
+  const p = $("#toolPop"), b = $("#toolsBtn").getBoundingClientRect(), below = innerHeight - b.bottom - 14, above = b.top - 14;
+  const up = below < Math.min(p.scrollHeight, 420) && above > below;
+  p.style.position = "fixed"; p.style.right = Math.max(8, innerWidth - b.right - 4) + "px";
+  p.style.top = up ? "auto" : b.bottom + 6 + "px"; p.style.bottom = up ? innerHeight - b.top + 6 + "px" : "auto";
+  p.style.maxHeight = Math.max(160, up ? above : below) + "px"; p.scrollTop = 0;
+}
+addEventListener("resize", () => { if(!$("#toolPop").hidden) placeTools(); });
 document.addEventListener("click", ev => { if(!$("#toolPop").hidden && !ev.target.closest("#toolPop")) $("#toolPop").hidden = true; });
 const TOOL_RUN = {notes: () => openFullNotes(false), jobprep: () => openJobPrep(), practice: () => openPractice(), coach: () => openNotes(), screen: () => openScreen(), say: () => openSay(), feedback: () => openFeedback(false), search: () => openSearch(), export: () => openExport()};
 $$("#toolPop [data-tool]").forEach(b => b.onclick = () => { $("#toolPop").hidden = true; TOOL_RUN[b.dataset.tool](); });
@@ -5788,7 +5819,9 @@ function renderScreenRow(){
   const sel = $("#scrProv"), provs = (c.providers || []).filter(p => p.kind !== "live");
   const html = `<option value="">Automatic</option><option value="groq">Groq</option>` + provs.map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join("");
   if(sel.dataset.filled !== html){ sel.innerHTML = html; sel.dataset.filled = html; }
-  if(document.activeElement !== sel) sel.value = [...sel.options].some(o => o.value === c.screen_provider) ? c.screen_provider : "";
+  if(c.screen_provider && ![...sel.options].some(o => o.value === c.screen_provider))       // (6.44: a removed service is not "automatic")
+    sel.add(new Option("Removed service — choose another", c.screen_provider));
+  if(document.activeElement !== sel) sel.value = c.screen_provider || "";
 }
 function renderHide(){
   const c = S.cfg; if(!c) return;

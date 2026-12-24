@@ -135,6 +135,7 @@ if errorlevel 1 (
 
 rem ---------- 3. your settings, shortcut, clean-up ----------
 echo  [4/4] Copying your settings and meetings, cleaning up...
+echo        (dist\Data then holds YOUR keys and meetings: never give the dist folder to anybody)
 rem  everything the program writes lives in ONE folder next to the exe: dist\Data
 if not exist dist\Data mkdir dist\Data
 rem  files of earlier builds that lay next to the exe go into Data
