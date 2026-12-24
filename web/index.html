@@ -4060,10 +4060,17 @@ function queueSave(obj){
 let saveChain = Promise.resolve();
 const provFlush = {};
 function saveNow(){ clearTimeout(saveTimer); return saveChain = saveChain.then(sendSave, sendSave); }
+let keyFlush = null;
+/* every other change of Setup that is still on its way (a key, the local model) is waited for too */
+let otherSaves = Promise.resolve();
+function alsoSave(p){ otherSaves = Promise.all([otherSaves, p]).catch(() => {}); return p; }
 async function settingsReady(){
-  await Promise.all(Object.values(provFlush).map(f => f()));
+  if(keyFlush) keyFlush();
+  await Promise.all([otherSaves, ...Object.values(provFlush).map(f => f())]);
   await saveNow();
-  return !Object.keys(pendingSave).length;
+  const bad = Object.keys(provPending);          // a service whose new data was refused (the reason is on screen): Start stops once,
+  bad.forEach(k => { delete provPending[k]; });    // then it goes on with that service's last good data - never blocked for ever
+  return !Object.keys(pendingSave).length && !bad.length;
 }
 async function sendSave(){
     if(!Object.keys(pendingSave).length) return;
@@ -4071,6 +4078,11 @@ async function sendSave(){
     const r = await api("save_config", body);
     for(const k of Object.keys(body)) if(inflightSave[k] === body[k]) delete inflightSave[k];
     if(r.ok){ saveFails = 0; S.cfg = Object.assign(r.config, pendingSave); applyConfig(); renderGroq(); renderOverview(); if(S.lastTab === "features") renderFeatures(); $("#savedState").className = "saved show"; $("#savedState").innerHTML = icon("check")+"Saved"; }
+    else if(r.applied){           // (6.44) in use, only the file could not be written (a full disk): this never stops a meeting
+      S.cfg = Object.assign(r.config, pendingSave); applyConfig(); renderOverview(); saveFails = 0;
+      $("#savedState").className = "saved show"; $("#savedState").textContent = "In use, but not on the disk";
+      if(Date.now() - (S.diskTold || 0) > 60000){ S.diskTold = Date.now(); toast("error", r.error); }
+    }
     else {
       // keep what was typed (newer changes win) and try again, so nothing is silently lost
       pendingSave = Object.assign({}, body, pendingSave);
@@ -4118,11 +4130,13 @@ $("#fKey").addEventListener("input", () => {
     if(v && S.keyPasted) keyTimer = setTimeout(() => toast("warn", "This does not look like a whole key yet (a Groq key starts with gsk_ and is about 56 characters). Copy the whole key and paste it again."), 1500);
     return;
   }
-  keyTimer = setTimeout(async () => {
-    const r = await api("save_config", {api_key: v});
+  const go = async () => {
+    clearTimeout(keyTimer); keyFlush = null;
+    const r = await alsoSave(api("save_config", {api_key: v}));
     if(r.ok){ S.cfg = r.config; $("#fKey").value = ""; $("#fKey").type = "password"; applyConfig(); fillDrawer(true); testConnection(); }
     else toast("error", r.error || "The key could not be saved. Try again.");
-  }, 600);
+  };
+  keyFlush = go; keyTimer = setTimeout(go, 600);
 });
 $("#fKey").addEventListener("paste", () => { S.keyPasted = true; setTimeout(() => { S.keyPasted = false; }, 3000); });   // the warning is for a pasted part, not for typing
 $("#showKey").onclick = () => { const k = $("#fKey"); k.type = k.type === "password" ? "text" : "password"; };
@@ -4222,8 +4236,10 @@ function renderProviders(){
         // every field typed meanwhile is kept and sent together (one change never cancels another)
         provPending[p.id] = Object.assign(provPending[p.id] || {}, fields);
         clearTimeout(provTimers[p.id]);
-        const go = async () => {
-          clearTimeout(provTimers[p.id]); delete provFlush[p.id];
+        let sending = null;
+        const go = () => sending || (sending = send().finally(() => { sending = null; if(provFlush[p.id] === go && !provPending[p.id]) delete provFlush[p.id]; }));
+        const send = async () => {
+          clearTimeout(provTimers[p.id]);
           if(!provPending[p.id]) return;
           const all = provPending[p.id] || {}; delete provPending[p.id];
           const r = await api("save_provider", {id: p.id, ...all});
@@ -4238,7 +4254,8 @@ function renderProviders(){
       card.querySelector(".px").onchange = e => save({use_proxy: e.target.checked}, 0);
       card.querySelector(".rm").onclick = async () => {
         const jobs = usedFor(p.id), to = S.cfg.has_key ? "Groq, an online service" : "";
-        if(!confirm(`Remove ${card.querySelector(".name").value}?` + (jobs.length ? `\n\nIt does now: ${jobs.join(", ")}.\n` + (to ? `After this, ${to}, does it and gets that data.` : "After this, nothing does it until you choose another service.") : ""))) return;
+        if(!confirm(`Remove ${card.querySelector(".name").value}?` + (jobs.length ? `\n\nIt does now: ${jobs.join(", ")}.\n` + (to ? `After this, ${to}, does it and gets that data.` : "After this, nothing does it until you choose another service.") : "")
+          + (S.cfg.screen_provider === p.id ? "\n\nIt also reads the screen: that stops until you choose another service for it." : ""))) return;
         clearTimeout(provTimers[p.id]); delete provPending[p.id]; delete provFlush[p.id];   // a late save must not bring it back
         const r = await api("remove_provider", {id: p.id});
         if(r.ok){ S.cfg = r.config; renderServices(); } else toast("error", r.error || "Could not remove it.");
@@ -4634,7 +4651,7 @@ function renderLocal(){
   box.querySelectorAll("#localRole [data-val]").forEach(btn => btn.onclick = async () => {
     if(localRole() === "all" && btn.dataset.val !== "all" && S.cfg.has_key &&
        !confirm("Now all sound stays on this computer.\n\nAfter this change the sound of the meeting is sent to Groq, an online service, for the " + (btn.dataset.val === "preview" ? "final text" : "text") + ". Continue?")) return;
-    const r = await api("local_use", {role: btn.dataset.val});
+    const r = await alsoSave(api("local_use", {role: btn.dataset.val}));
     if(r.ok){ S.cfg = r.config; applyLocalState(r); renderAssign(); renderSttMode(); renderRates(); }
     else toast("error", r.error || "Could not change it. Look at Setup › Log for the reason.");
   });
@@ -4721,7 +4738,9 @@ $("#localDl").onclick = async () => {
 $("#localDlCancel").onclick = () => api("local_download", {cancel: true});
 $("#localFolder").onclick = async () => { const r = await api("local_open_folder"); if(!r.ok) toast("error", r.error || "Could not open it."); };
 $("#localDelete").onclick = async () => {
-  const c = S.cfg; if(!confirm(`Delete the model files of "${basename(c.local_model)}" from this computer?`)) return;
+  const c = S.cfg; if(!confirm(`Delete the model files of "${basename(c.local_model)}" from this computer?` + (localRole() === "all" ?
+    c.has_key ? "\n\nIt writes all sound now. After this, the sound of the meeting is sent to Groq, an online service."
+              : "\n\nIt writes all sound now. After this, nothing writes it until you choose another service." : ""))) return;
   const r = await api("local_delete", {path: c.local_model});
   if(r.ok){ S.cfg = r.config; applyLocalState(r); renderAssign(); renderSttMode(); } else toast("error", r.error);
 };
@@ -4775,7 +4794,7 @@ for(const t of ["stt", "tr", "ans"]){
       return;
     }
     else if(pid === "local"){
-      api("local_use", {role: "all"}).then(r => { if(r.ok){ S.cfg = r.config; applyLocalState(r); renderAssign(); renderSttMode(); } else toast("error", r.error); });
+      alsoSave(api("local_use", {role: "all"})).then(r => { if(r.ok){ S.cfg = r.config; applyLocalState(r); renderAssign(); renderSttMode(); } else toast("error", r.error); });
       return;
     }
     else if(pid !== "groq"){   // suggest a model from the service's list
@@ -4792,12 +4811,7 @@ $("#testAll").onclick = async () => {
   const b = $("#testAll"), box = $("#testResults");
   b.disabled = true; b.querySelector("span:last-child").textContent = "Testing…";
   box.innerHTML = `<div class="trow"><span class="spinner"></span><span>Running each part once with the service you chose…</span></div>`;
-  clearTimeout(saveTimer);
-  if(Object.keys(pendingSave).length){
-    const body = pendingSave; pendingSave = {};
-    const sr = await api("save_config", body);
-    if(sr.ok) S.cfg = sr.config; else { pendingSave = Object.assign({}, body, pendingSave); queueSave({}); }
-  }
+  await settingsReady();
   const r = await api("test_services");
   b.disabled = false; b.querySelector("span:last-child").textContent = "Test all parts";
   if(!r.ok){ box.innerHTML = ""; return toast("error", r.error || "Test failed."); }
@@ -5726,7 +5740,7 @@ function openSearch(){
     const words = q.toLowerCase().split(/\s+/).filter(w => w.length >= 2).map(w => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
     const hl = t => { t = String(t); if(!words.length) return esc(t); try{ return t.split(new RegExp("(" + words.join("|") + ")", "gi")).map((p, i) => i % 2 ? "<mark>" + esc(p) + "</mark>" : esc(p)).join(""); }catch{ return esc(t); } };
     const span = days ? DAYS.find(d => +d[0] === days)[1].toLowerCase() : "all time";
-    let h = `<div class="help" style="margin-bottom:8px">${r.matches.length} result${r.matches.length === 1 ? "" : "s"} in ${r.checked} saved meeting${r.checked === 1 ? "" : "s"} (${esc(span)}).</div>`;
+    let h = `<div class="help" style="margin-bottom:8px">${r.matches.length} result${r.matches.length === 1 ? "" : "s"} in ${r.checked} saved meeting${r.checked === 1 ? "" : "s"} (${esc(span)}).${r.more ? " Only the best and newest are shown; older meetings may hold more: write another word to narrow it." : ""}</div>`;
     if(r.answer) h += `<div class="sr-answer" ${rtlAttr()}>${mdLite(r.answer)}</div>`;
     else if(ask && r.answer_error) h += `<div class="result bad">${icon("alert")}<span>${esc(r.answer_error)}</span></div>`;
     h += r.matches.map(m => `<div class="sr-hit"><div class="sr-meta" dir="ltr">${esc(m.date)}${m.time ? " · " + esc(m.time) : ""} · ${esc(m.who)}</div><div class="sr-text" dir="auto">${hl(m.text)}</div></div>`).join("");

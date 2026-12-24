@@ -47,7 +47,9 @@ def test_new_settings_are_checked(app):
     c = app.sanitize({"meeting_mode": "nope", "screen_delay": "9", "search_days": "5", "glossary": "x" * 9000,
                       "screen_provider": "../../evil"})
     assert c["meeting_mode"] == "general" and c["screen_delay"] == "3" and c["search_days"] == "90"
-    assert len(c["glossary"]) == 3000 and c["screen_provider"] == ""
+    assert len(c["glossary"]) == 3000
+    # cleaned, but not turned into "" (automatic): an unknown service is refused, and no picture goes to another one (6.44)
+    assert c["screen_provider"] == "evil"
     assert "about_file" in app.INTERNAL_KEYS
 
 

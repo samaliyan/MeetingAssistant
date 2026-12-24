@@ -687,6 +687,11 @@ def meeting_langs(cfg):
     return [c for c in cfg.get("languages") or [] if c in LANGS] or ["en"]
 
 
+def groq_hint(cfg):
+    """What makes Groq help: a key, or (with a key) the switch that allows it as a backup."""
+    return 'turn on "Use Groq as a backup"' if cfg["api_key"] else "add a Groq key (free)"
+
+
 def fixed_lang(cfg):
     """The meeting language when only one is chosen (recognition is told it: faster, more accurate)."""
     ls = meeting_langs(cfg)
@@ -9236,7 +9241,14 @@ def search_meetings(folder, query, days=90, limit=40, now=None):
                 continue
             body = body.strip()
             if len(body) > 700:                               # (6.44) the part around the word, not always the beginning
-                at = min((i for i in (fold(body).find(w) for w in words) if i >= 0), default=0)
+                f, at = fold(body), 0
+                at = min((i for i in (f.find(w) for w in words) if i >= 0), default=0)
+                if len(f) != len(body):                       # (vowel marks are left out of f: count them back in)
+                    n, seen = at, 0
+                    for at, ch in enumerate(body):
+                        seen += len(fold(ch))
+                        if seen > n:
+                            break
                 body = ("…" if at > 200 else "") + body[max(0, at - 200):at + 500]
             full += got == len(words)
             hits.append({"score": got / len(words), "all": got == len(words), "file": n,
@@ -9859,7 +9871,7 @@ class Engine:
         if self.live_mode("them"):
             return {"mode": "live", "service": self.app.provider(self.cfg["stt_provider"])["name"]}
         t = self.stt_targets("them")
-        name = (self.app.provider(t[0][0]) or {}).get("name", "Groq") if t else "Groq"
+        name = (self.app.provider(t[0][0]) or {}).get("name", "Groq") if t else "no service"
         if self.local_preview_on():
             final = "the local model" if t and t[0][0] == "local" else name
             return {"mode": "local", "every": self.cfg["local_preview_ms"] / 1000,
@@ -9965,17 +9977,15 @@ class Engine:
         with self.cv:
             left = [j for j in self.live_backlog.pop(source, []) if j["t_end"] > self.live_heard.get(source, 0.0) + 1.0
                     and time.time() - j["t_end"] < 90]
-            if left and self.stt_targets(source):
+            if left:                                       # (6.44: also when nothing can take them yet: they wait)
                 for j in left:
                     j["t_queued"] = time.time()
                     self.pending.append(j)
                 self.cv.notify_all()
-            else:
-                left = []
         for j in left:
             self.hub.publish("speaking", seg=j["segs"][0], source=source, t0=j["t0"], phase="transcribing")
         if left:
-            log(f"{len(left)} sentence(s) the live service did not write are written by the backup service")
+            log(f"{len(left)} sentence(s) the live service did not write wait for another service")
         targets = self.stt_targets(source)
         if source in self.live_told and not isinstance(err, AuthError):
             pass                                            # (told once: a failed reopen is only logged)
@@ -9984,7 +9994,7 @@ class Engine:
             self.hub.toast("error", f"Live text stopped ({short(err, 120)}). Continuing with {by} for {what}.")
         else:
             self.hub.toast("error", f"Live text stopped ({short(err, 120)}). Nothing else can write {what} now: "
-                                    "add Groq (free) or a local model in Setup › Services."
+                                    f"{groq_hint(self.cfg)} or choose a local model in Setup › Services."
                                     + ("" if source in self.live_fatal else " It is tried again every minute."))
         self.live_told.add(source)
         self.hub.publish("speech_mode", **self.speech_mode())
@@ -10267,21 +10277,15 @@ class Engine:
             self.hub.publish("speaking", seg=seg_id, source=source, phase="discard")
         elif kind == "segment":
             if not self.stt_targets(source):
-                # no service can write it now (only a live service is set and it is reopening, or the key was removed):
-                # it is not left waiting for 5 minutes - it is counted as lost and the user is told once
-                self._mark_done([seg_id])
-                self.previews.pop(seg_id, None)
-                self.hub.publish("speaking", seg=seg_id, source=source, phase="discard")
-                self.dropped[0] += 1
-                self.dropped[1] += float(kw.get("dur") or 0.0)
-                log("a sentence could not be written: no speech-to-text service can take it now", level="warn")
+                # no service can write it now (a live service that is reopening, a local model in error, the key was removed):
+                # (6.44) it is kept like in every other outage, and the user is told once
+                log("a sentence waits: no speech-to-text service can take it now", level="warn")
                 reopening = ((self.app.provider(self.cfg["stt_provider"]) or {}).get("kind") == "live"
                              and source not in self.live_dead)       # (a device change: back in a second)
                 if not reopening and time.time() - getattr(self, "no_stt_told", 0.0) > 120:
                     self.no_stt_told = time.time()
-                    self.hub.toast("error", "Nothing can write what is said right now: no speech-to-text service is "
-                                            "working. Check Setup › Services (Groq is free).")
-                return
+                    self.hub.toast("error", "Nothing can write what is said right now. It is kept for 15 minutes and written when a "
+                                            f"service works again: check Setup › Services, or {groq_hint(self.cfg)}.")
             st = self.previews.get(seg_id)
             if (st and st.get("text") and st.get("by") == "local" and st.get("spec") and not st.get("busy")
                     and self.cfg["stt_provider"] == "local" and st.get("covered", 0) >= kw["dur"] - 0.3
@@ -10341,11 +10345,24 @@ class Engine:
             return q.can_send(now, dur)
         return target not in self.stt_dead and now >= self.stt_cool.get(target, 0)
 
-    def _pick_model(self, source, dur, now, avoid=None):
+    def local_lacks(self, lang):
+        """Why the local model cannot write this language ("" = it can)."""
+        m, name = LOCAL.model, lang_name(lang)
+        if isinstance(m, VoskModel) and vosk_lang(LOCAL.path or "") != lang:
+            return f"The light Vosk model does not understand {name}. Use a Whisper model"
+        if isinstance(m, TinyModel) and lang not in m.codes:
+            return f"The TinyASR model does not understand {name}. Choose a model with {name}"
+        if lang != "en" and re.search(r"\.en\b|distil", os.path.basename(LOCAL.path or "").lower()):
+            return f"The local model understands English only, not {name}. Use a multilingual Whisper model"
+        return ""
+
+    def _pick_model(self, source, dur, now, avoid=None, say=False):
         """The first usable service. `avoid`: services that just failed for this sentence - another one is taken
         first when one can be used now; otherwise the failed one is tried again."""
         later = None
         for t in self.stt_targets(source):
+            if say and t[0] == "local" and self.local_lacks(self.cfg["my_language"]):
+                continue                                  # (6.44: my language never goes to a model that does not know it)
             if self._usable(t, dur, now):
                 if avoid and avoid.get(t, 0) > now:
                     if avoid[t] < now + 1800:                 # (refused for good: never asked again for this sentence)
@@ -10387,7 +10404,7 @@ class Engine:
             while not self.stop_event.is_set():
                 now = time.time()
                 self.pending.sort(key=lambda j: (0 if j["source"] == "them" else 1, j["t0"]))
-                stale = [j for j in self.pending if now - j.get("t_hold", j["t_queued"]) > self._hold_secs()
+                stale = [j for j in self.pending if now - j.get("t_hold", j["t_queued"]) > (40 if j.get("say") else self._hold_secs())
                          and now - j.get("t_try", j["t_queued"]) > (300 if self.file_mode else 0)]
                 if not self.file_mode and len(self.pending) - len(stale) > self.HOLD_MAX:
                     stale += sorted((j for j in self.pending if j not in stale), key=lambda j: j["t0"])[:len(self.pending) - len(stale) - self.HOLD_MAX]
@@ -10407,7 +10424,7 @@ class Engine:
                     if job["source"] == "me" and self.busy >= STT_WORKERS - 1 \
                             and not (in_person(self.cfg) and not self.file_mode):   # (in person every line is "me")
                         continue
-                    model = self._pick_model(job["source"], job["dur"], now, job.get("avoid"))
+                    model = self._pick_model(job["source"], job["dur"], now, job.get("avoid"), bool(job.get("say")))
                     if model is None:
                         continue
                     self.pending.pop(i)
@@ -13303,8 +13320,8 @@ class App:
                         self.overlay.no_minimize = False
                 threading.Thread(target=reopen, daemon=True, name="overlay-keys").start()
         if failed is not None:
-            return {"ok": False, "error": "The settings are in use but could not be written to the file: "
-                                          + short(failed, 120)}
+            return {"ok": False, "applied": True, "config": self.public_config(),
+                    "error": "The settings are in use but could not be written to the file: " + short(failed, 120)}
         return {"ok": True, "config": self.public_config()}
 
     def _live_kind(self, pid):
@@ -13476,13 +13493,15 @@ class App:
                 return [self.vision_target(quick=True)[0]]
             except APIError:
                 pass
+        groq = bool(c["use_backup"])                     # (6.44: with the backup off, only when a part has chosen it)
         for t in self.needed_tasks(at_start=at_start):                       # (a part that is turned off needs no service)
             pid = c[f"{t}_provider"]
+            groq = groq or pid == "groq"
             if (self.provider(pid) or {}).get("kind") in ("live", "local", "llm"):
                 continue
             if pid != "groq" and c[f"{t}_model"] and self.provider(pid) and pid not in used:
                 used.append(pid)
-        if c["api_key"]:
+        if c["api_key"] and groq:
             used.insert(0, "groq")
         return used
 
@@ -13886,13 +13905,13 @@ class App:
                     self.session = None
                     self._set_review(Engine(self, session, workers=False))
                 self.publish_running()
-                if lost[0]:
-                    self.hub.toast("warn", f"Meeting saved, but the last {lost[0]} sentence(s) ({lost[1]:.0f} s of speech) "
-                                           "could not be written: no speech-to-text service answered in time."
-                                           + (" The meeting sound is kept." if ar is not None else ""))
-                elif getattr(session, "save_bad", False):
+                gone = (f" The last {lost[0]} sentence(s) ({lost[1]:.0f} s of speech) could not be written: no speech-to-text "
+                        "service answered in time." + (" The meeting sound is kept." if ar is not None else "")) if lost[0] else ""
+                if getattr(session, "save_bad", False):
                     self.hub.toast("error", "The meeting could NOT be saved to its file yet. Free some space or check the folder, and keep "
-                                            "the program open: it tries again.")
+                                            "the program open: it tries again." + gone)
+                elif gone:
+                    self.hub.toast("warn", "Meeting saved." + gone)
                 else:
                     self.hub.toast("ok", "Meeting saved.")
                 self._gpu_reload_if_waiting()
@@ -14494,19 +14513,10 @@ class App:
         targets = eng.stt_targets("me")
         if not targets:
             return {"ok": False, "error": "Say mode needs Groq (free) or a local model to write your words: "
-                                          "add one in Setup › Services."}
-        if targets and all(t[0] == "local" for t in targets) and isinstance(LOCAL.model, VoskModel) \
-                and vosk_lang(LOCAL.path or "") != ml:
-            return {"ok": False, "error": f"The light Vosk model does not understand {lang_name(ml)}. Use a Whisper model "
-                                          "or add a Groq key for say mode."}
-        if targets and all(t[0] == "local" for t in targets) and isinstance(LOCAL.model, TinyModel) \
-                and ml not in LOCAL.model.codes:
-            return {"ok": False, "error": f"The TinyASR model does not understand {lang_name(ml)}. Choose a model with "
-                                          f"{lang_name(ml)} or add a Groq key for say mode."}
-        if targets and all(t[0] == "local" for t in targets) and ml != "en" \
-                and re.search(r"\.en\b|distil", os.path.basename(LOCAL.path or "").lower()):
-            return {"ok": False, "error": f"The local model understands English only, not {lang_name(ml)}. Use a multilingual "
-                                          "Whisper model or add a Groq key for say mode."}
+                                          f"{groq_hint(self.cfg)} in Setup › Services, or choose a local model."}
+        lacks = eng.local_lacks(ml) if all(t[0] == "local" for t in targets) else ""
+        if lacks:
+            return {"ok": False, "error": f"{lacks}, or {groq_hint(self.cfg)} for say mode."}
         eng.say_mode = True
         eng.apply_live_pause()                         # a live service does not hear my microphone in say mode
         self.hub.publish("say_mode", on=True)
@@ -14944,7 +14954,7 @@ class App:
         if not search_words(query):
             return {"ok": False, "error": "Write a word or a question to look for."}
         hits, checked = search_meetings(MEETINGS_DIR, query, days)
-        out = {"ok": True, "matches": hits, "checked": checked, "days": days, "answer": ""}
+        out = {"ok": True, "more": len(hits) >= 40, "matches": hits, "checked": checked, "days": days, "answer": ""}
         if ask and hits and not feat(self.cfg, "answers"):
             out["answer_error"] = "Suggested answers are turned off (Setup › Features): only the matches are shown."
         elif ask and hits:
@@ -16290,7 +16300,7 @@ class App:
         if eng:
             self.hub.publish("speech_mode", **eng.speech_mode())
             if LOCAL.state == "error" and self.running and self.local_in_use():
-                self.hub.toast("error", "Local model: " + LOCAL.error + (" Groq is used instead." if self.cfg["api_key"] else ""))
+                self.hub.toast("error", "Local model: " + LOCAL.error + (" Groq is used instead." if self.cfg["use_backup"] and self.cfg["api_key"] else ""))
 
     def local_state(self):
         return {"ok": True, "local": LOCAL.info(), "models": find_models(self.cfg["local_model"]),

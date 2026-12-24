@@ -57,8 +57,8 @@ def test_a_dropped_sentence_is_counted_but_a_say_sentence_is_not(app):
         eng.stop_event.set()
 
 
-# ---- sentences are never left waiting for a service that does not exist -----------------------------------------
-def test_a_sentence_nobody_can_write_is_not_queued(app):
+# ---- sentences wait (at most 15 minutes) for a service that is away -----------------------------------------
+def test_a_sentence_nobody_can_write_is_kept_and_then_given_up(app):
     np = app.np
     eng, sess, _ = _engine(app)
     hub = _RecHub()
@@ -66,7 +66,14 @@ def test_a_sentence_nobody_can_write_is_not_queued(app):
     try:
         eng.cfg["api_key"] = ""                           # e.g. only a live service, which is reopening right now
         eng.on_audio("segment", "them", 5, audio=np.zeros(16000, np.float32), t0=time.time() - 1, t_end=time.time(), dur=1.0)
-        assert eng.pending == [] and 5 in eng.done_segs
+        assert len(eng.pending) == 1 and 5 not in eng.done_segs               # (6.44: before, it was thrown away at once)
+        with eng.cv:
+            eng.pending[0]["t_queued"] -= app.Engine.HOLD_SECS + 1
+        threading.Thread(target=eng._take_job, daemon=True).start()
+        end = time.time() + 5
+        while 5 not in eng.done_segs and time.time() < end:
+            time.sleep(0.05)
+        assert eng.pending == [] and 5 in eng.done_segs and eng.dropped[0] == 1
         assert any(k == "speaking" and e.get("phase") == "discard" for k, e in hub.events)
     finally:
         eng.stop_event.set()

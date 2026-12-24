@@ -794,3 +794,51 @@ def test_search_stops_when_the_list_is_full_and_shows_the_word(app, tmp_path):
     hits, n = app.search_meetings(str(tmp_path), "budget", 0, limit=40, now=now)
     assert n == 1 and len(hits) == 40 and hits[0]["date"].startswith("2026-01-03")
     assert "budget" in hits[0]["text"]
+
+
+def test_settings_in_use_are_told_apart_from_settings_not_taken(app, stt, monkeypatch):
+    a, *_ = stt
+
+    def full(*x, **k):
+        raise OSError(28, "No space left on device")
+    monkeypatch.setattr(app, "save_config", full)
+    r = a.api_save_config(work_mode="screen")
+    assert not r["ok"] and r["applied"] and r["config"]["work_mode"] == "screen" == a.cfg["work_mode"]
+
+
+def test_say_mode_skips_a_local_model_without_my_language(app, stt, monkeypatch):
+    a, eng, *_ = stt
+    a.cfg.update(stt_provider="local", stt_model="", use_backup=True, my_language="fa")
+    monkeypatch.setattr(app.LOCAL, "state", "ready")
+    monkeypatch.setattr(app.LOCAL, "path", "/m/base.en")
+    monkeypatch.setattr(app.LOCAL, "free_for_final", lambda: True)
+    now = time.time()
+    assert eng._pick_model("me", 1.0, now) == ("local", "")
+    assert eng._pick_model("me", 1.0, now, say=True)[0] == "groq"
+
+
+def test_a_sentence_is_kept_when_nothing_can_write_it_now(app, stt, monkeypatch):
+    import numpy as np
+    a, eng, replies, asked, toasts, *_ = stt
+    a.cfg.update(stt_provider="local", stt_model="", use_backup=False)
+    monkeypatch.setattr(app.LOCAL, "state", "error")
+    eng.pending = []
+    now = time.time()
+    eng.on_audio("segment", "them", 7, audio=np.zeros(16000, np.float32), t0=now - 1, t_end=now, dur=1.0)
+    assert len(eng.pending) == 1 and eng.dropped[0] == 0
+    assert "Use Groq as a backup" in toasts[-1]                              # (a key is there: it is not asked for again)
+
+
+def test_groq_is_not_contacted_when_nothing_uses_it(app, stt):
+    a, *_ = stt
+    a.cfg.update(stt_provider="local", tr_provider="llm", ans_provider="llm", llm_model="m", use_backup=False)
+    assert a.used_services() == []
+    a.cfg["use_backup"] = True
+    assert a.used_services() == ["groq"]
+
+
+def test_the_search_snippet_holds_the_word_in_text_with_vowel_marks(app, tmp_path):
+    body = "\u0633\u064e\u0644\u064e\u0627\u0645\u064c " * 400 + "budget " + "z " * 600
+    (tmp_path / "meeting_2026-01-01_10-00-00.md").write_text("# M\n\n**[10:00:00] Them:** " + body + "\n", encoding="utf-8")
+    hits, _ = app.search_meetings(str(tmp_path), "budget", 0, now=datetime.datetime(2026, 1, 5))
+    assert "budget" in hits[0]["text"]
