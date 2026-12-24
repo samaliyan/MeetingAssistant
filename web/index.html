@@ -1915,24 +1915,29 @@ if(UI === "fa") (() => {
   // what is copied has no marks in it
   document.addEventListener("copy", ev => {
     const sel = getSelection(), t = sel ? String(sel) : ""; if(!/[\u2060\u2066\u2069]/.test(t) || !ev.clipboardData) return;
-    const box = document.createElement("div"); for(let i = 0; i < sel.rangeCount; i++) box.append(sel.getRangeAt(i).cloneContents());
-    ev.clipboardData.setData("text/plain", bare(t)); ev.clipboardData.setData("text/html", bare(box.innerHTML)); ev.preventDefault();
+    ev.clipboardData.setData("text/plain", bare(t)); ev.preventDefault();
   });
   const ask = window.confirm.bind(window); window.confirm = m => ask(T.parts(m));
 })();
 const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
 
-/* The other language was chosen: this window is loaded again - at once, or when nothing half-written is open in it. True = not now. */
+/* The other language was chosen: this window is loaded again - at once, or as soon as nothing half-written is open in it. */
 function uiBusy(){
-  return !!$("[data-editing]") || !!$(".who-edit") || !$("#toolModal").hidden
+  const at = document.activeElement, typing = at && !at.readOnly && (at.tagName === "TEXTAREA" || (at.tagName === "INPUT" && /^(text|search|password|url|number)$/.test(at.type)));
+  return !!typing || !!$("[data-editing]") || !!$(".who-edit") || !$("#toolModal").hidden || !$("#profEdit").hidden
     || $$("textarea,input").some(e => !e.dataset.key && e.id !== "myNotes" && !e.closest("#drawer") && e.offsetParent && /^(textarea|text|search)$/.test(e.type) && e.value.trim());
 }
-function uiReload(){
-  const go = () => settingsReady().finally(() => location.reload());
-  if(!uiBusy()){ go(); return false; }
-  if(!S.uiAsked){ S.uiAsked = true; toast("info", "The language of the program was changed. This window changes when you are ready.", {text: "Change now", run: go}, 600000); }
-  return true;
+function uiLang(cfg){                                        // true: the page is being loaded again
+  const stop = () => { clearInterval(S.uiTimer); S.uiTimer = 0; if(S.uiToast) S.uiToast.remove(); S.uiToast = null; };
+  if((cfg.ui_lang || "en") === UI_ASKED){ stop(); return false; }
+  const go = () => { stop(); settingsReady().finally(() => location.reload()); };
+  if(!uiBusy()){ go(); return true; }
+  if(!S.uiTimer){
+    S.uiToast = toast("info", "The language of the program was changed. This window changes when you are ready.", {text: "Change now", run: go}, 600000);
+    S.uiTimer = setInterval(() => { if(!uiBusy()) go(); }, 1000);
+  }
+  return false;
 }
 
 /* ---------- icons ---------- */
@@ -2057,7 +2062,7 @@ function handle(m){
   switch(m.type){
     case "hello": S.fbBusy = false; S.scrBusy = false; return onHello(m);
     case "config":
-      if((m.config.ui_lang || "en") !== UI_ASKED && !uiReload()) return;      // the other language: the page is loaded again
+      if(uiLang(m.config)) return;      // the other language: the page is loaded again
       if(S.cfg && m.config.profile !== S.cfg.profile){                   // (6.46) another job was chosen in another window: what is typed
         if(Object.keys(pendingSave).length) saveNow();                   // here goes to its own job, and the fields show the new one
         S.cfg = m.config; if(m.proxy) S.proxy = m.proxy; applyConfig(); fillDrawer(true); renderProfiles(true); renderEmpty(); return;
@@ -2151,6 +2156,7 @@ function newSession(m){
 function onHello(m){
   $("#sbVer").textContent = "v" + (m.version || ""); $("#setupVer").textContent = "version " + (m.version || "");
   document.title = OVERLAY ? "MA-Overlay" : "Meeting Assistant " + (m.version || "");
+  uiLang(m.config);                                          // (changed while this window was not connected)
   S.cfg = m.config; S.running=m.running; S.stopping=m.stopping; S.monitoring=m.monitoring; S.startedAt=m.started_at;
   S.sessionFile=m.session_file||""; S.meetingsDir=m.meetings_dir; S.proxy=m.proxy||["",""]; S.net=m.net||{};
   S.stats=m.stats||{}; S.quota=m.quota; S.audioOk=m.audio_ok; S.spkOk = m.spk_ok !== false; S.linksOk = m.links_ok !== false; S.speechMode = m.speech_mode; S.usage = m.usage || {};
@@ -4490,7 +4496,7 @@ let saveChain = Promise.resolve();
 function sendFor(body, n = 0){
   alsoSave(saveChain.then(() => api("save_config", body)).then(r => {
     if(r.ok || r.applied) return;
-    if(n < 5) setTimeout(() => sendFor(body, n + 1), 3000); else toast("error", `The last change for “${mine(body.for_profile) || "General"}” could not be saved.`);
+    if(n < 5) setTimeout(() => sendFor(body, n + 1), 3000); else toast("error", `The last change for “${mine(body.for_profile) || tx("General")}” could not be saved.`);
   }));
 }
 const provFlush = {};
