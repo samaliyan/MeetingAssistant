@@ -2,6 +2,38 @@
 
 All notable changes. The full user guide is in [Guide-EN.md](Guide-EN.md) and [Guide-FA.md](Guide-FA.md).
 
+## [6.44]
+
+A strict check of the whole program by four independent reviewers, and what it found.
+
+**Nothing that was said is lost any more**
+- A rejected key, a service that refuses a sentence, or a connection that is away for more than two minutes no longer
+  throws sentences away: another service writes them, or they are kept for 15 minutes and written when one works again
+  (for example after a new key is saved).
+- A failed translation is tried again by itself for about five minutes; the line also has **Try again**.
+- Changing the mode during a meeting while a sound device is busy no longer leaves the meeting without any sound.
+
+**Answers**
+- A service that takes a question and stays silent no longer delays the answer by about 50 seconds: after 10 seconds the
+  next model answers, and the silent one rests.
+- When the answer to the newest question fails, that is said right above the older answer still on screen.
+- **Answer now** (F2, Ctrl+Alt+A) shows the answer you asked for at once, not behind "New question".
+- In person: sentences end sooner (answers about half a second earlier), your own sentences are no longer taken for the
+  other person's with a live service, and an answer no longer starts in the middle of their question.
+
+**The window**
+- **Help me say works again** (its button did nothing).
+- The see-through window says when the meeting is paused, or a service or the connection has a problem.
+- "Ready" in Setup › Services appears only when the service really answered.
+- Example buttons (Cisco, Technical …) no longer erase your own text for good: **Bring my text back**.
+- A summary or review written in the middle of the meeting is written again when more was said; the "Prepare for the job"
+  sheet and the text in "Help me say" are kept when the window is closed.
+- Focus in Video mode no longer shows an empty window; the coach's details are no longer cut off; renaming a speaker in a
+  very long meeting is quick; windows keep the keyboard inside and Esc closes the right one.
+- Setup › Meeting starts with the languages, Setup › Answers with "About you". Help (?) links to the full guide.
+- Screen mode starts with only a service for "Reading the screen", and says when to try again after a limit.
+- The guides and the README were corrected where they no longer matched the program, and say what is sent to which service.
+
 ## [6.43]
 
 **TinyASR: light speech to text on your own computer, very good for Persian**

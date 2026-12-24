@@ -1216,6 +1216,17 @@ pre.code{direction:ltr;text-align:left;background:var(--surface-3);border-radius
     </section>
     <section class="pane" data-pane="meeting">
       <div class="field">
+        <span class="label">Languages spoken in the meeting</span>
+        <div class="langs" id="langChips"></div>
+        <div class="help">Choose the language people really speak in the meeting; a wrong one gives wrong text. Add a second one only when both are spoken.</div>
+      </div>
+      <div class="two">
+        <div class="field"><label for="fMyLang">My language (translations)</label><select class="input" id="fMyLang" data-key="my_language"></select>
+          <div class="help">Lines, explanations and the summary are shown in this language.</div></div>
+        <div class="field"><label for="fAnsLang">Suggested answers in</label><select class="input" id="fAnsLang" data-key="answer_language"></select>
+          <div class="help">Usually the language of the question.</div></div>
+      </div>
+      <div class="field">
         <label for="fContext">What is this meeting about?</label>
         <textarea class="input" id="fContext" data-key="context" rows="4" placeholder="Job interview for a Network Engineer position. Topics: Cisco routing & switching, OSPF, BGP, VLANs."></textarea>
         <div class="chips">
@@ -1243,17 +1254,6 @@ pre.code{direction:ltr;text-align:left;background:var(--surface-3);border-radius
         <button class="btn sm ghost" id="glossFill" style="margin-top:6px" title="Finds the technical words in your job advert and CV and adds the new ones here"><span data-icon="sparkles"></span>Fill from job advert and CV</button>
       </div>
       <label class="toggle" data-part="after"><input type="checkbox" data-key="debrief_scores"><span class="switch"></span><span class="tt"><b>Scores in the review</b><span>"How did I do?" also gives scores (clarity, structure, depth, examples, follow-up) and the three most useful fixes. One extra small request.</span></span></label>
-      <div class="field">
-        <span class="label">Languages spoken in the meeting</span>
-        <div class="langs" id="langChips"></div>
-        <div class="help">One language: recognition is told it (faster, more accurate). Several: each sentence is recognised as one of them.</div>
-      </div>
-      <div class="two">
-        <div class="field"><label for="fMyLang">My language (translations)</label><select class="input" id="fMyLang" data-key="my_language"></select>
-          <div class="help">Lines, explanations and the summary are shown in this language.</div></div>
-        <div class="field"><label for="fAnsLang">Suggested answers in</label><select class="input" id="fAnsLang" data-key="answer_language"></select>
-          <div class="help">Usually the language of the question.</div></div>
-      </div>
       <div class="field" data-part="detect"><label for="fMeetWords">Meeting reminder: also these window titles</label><input class="input" id="fMeetWords" data-key="meeting_words" maxlength="300" spellcheck="false" placeholder="e.g. Standup, Weekly sync, Interview — comma separated">
         <div class="help">Zoom, Teams (also in a web browser), Google Meet and Webex meetings are noticed by themselves. If your meetings have other names in their window title, write words of them here.</div></div>
       <div class="two">
@@ -1265,17 +1265,6 @@ pre.code{direction:ltr;text-align:left;background:var(--surface-3);border-radius
 
     <!-- ANSWERS -->
     <section class="pane" data-pane="answers">
-      <div class="field" data-part="answers">
-        <label for="fStyle">How should suggested answers sound?</label>
-        <textarea class="input" id="fStyle" data-key="answer_style" rows="3" placeholder="Empty = the default style: clear, confident and concise (2-4 sentences); technical questions get correct, specific technical answers."></textarea>
-        <div class="help">Also used by Read my screen: for example “Answer at university level, with the reasoning” gives deeper answers to questions read from the screen.</div>
-        <div class="chips">
-          <button class="pchip" data-fill="answer_style" data-text="Short and confident: 2-3 sentences, simple spoken English.">Short &amp; confident</button>
-          <button class="pchip" data-fill="answer_style" data-text="Technical and precise, 3-5 sentences. Mention real commands, protocols and numbers when useful.">Technical</button>
-          <button class="pchip" data-fill="answer_style" data-text="For behavioral questions use the STAR method (Situation, Task, Action, Result) in 4-6 sentences.">STAR method</button>
-          <button class="pchip" data-fill="answer_style" data-text="Friendly and natural, like a relaxed conversation. 2-4 sentences.">Friendly</button>
-        </div>
-      </div>
       <div class="field">
         <span class="label">About you</span>
         <div class="seg" id="aboutSrc"><button data-val="text">Write it here</button><button data-val="file">Use a file (CV)</button></div>
@@ -1287,6 +1276,17 @@ pre.code{direction:ltr;text-align:left;background:var(--surface-3);border-radius
           <div class="about-file" id="aboutFile"></div>
           <div class="input-row" style="margin-top:8px"><button class="btn sm" id="aboutChoose"><span data-icon="folder"></span>Choose file…</button><button class="btn sm ghost" id="aboutClear">Remove</button></div>
           <div class="help">A Word (.docx), PDF or text file with your CV or background. The first part (about 8,000 characters) is used for answers. The file is only read on this computer and sent to your AI service with each answer, like the written text. Only one of the two is used at a time.</div>
+        </div>
+      </div>
+      <div class="field" data-part="answers">
+        <label for="fStyle">How should suggested answers sound?</label>
+        <textarea class="input" id="fStyle" data-key="answer_style" rows="3" placeholder="Empty = the default style: clear, confident and concise (2-4 sentences); technical questions get correct, specific technical answers."></textarea>
+        <div class="help">Also used by Read my screen: for example “Answer at university level, with the reasoning” gives deeper answers to questions read from the screen.</div>
+        <div class="chips">
+          <button class="pchip" data-fill="answer_style" data-text="Short and confident: 2-3 sentences, simple spoken English.">Short &amp; confident</button>
+          <button class="pchip" data-fill="answer_style" data-text="Technical and precise, 3-5 sentences. Mention real commands, protocols and numbers when useful.">Technical</button>
+          <button class="pchip" data-fill="answer_style" data-text="For behavioral questions use the STAR method (Situation, Task, Action, Result) in 4-6 sentences.">STAR method</button>
+          <button class="pchip" data-fill="answer_style" data-text="Friendly and natural, like a relaxed conversation. 2-4 sentences.">Friendly</button>
         </div>
       </div>
       <div class="field" data-part="answers">
@@ -1603,6 +1603,7 @@ pre.code{direction:ltr;text-align:left;background:var(--surface-3);border-radius
 
 <div class="toasts" id="toasts" aria-live="polite"></div>
 <div class="helppop" id="helpPop" hidden role="dialog" aria-label="Keyboard shortcuts and tips">
+  <div class="hrow"><span class="hic" data-icon="help"></span><span>Full guide: <a class="link" href="https://github.com/samaliyan/MeetingAssistant/blob/main/Guide-EN.md" target="_blank" rel="noopener">English</a> · <a class="link" href="https://github.com/samaliyan/MeetingAssistant/blob/main/Guide-FA.md" target="_blank" rel="noopener">فارسی</a></span></div>
   <b>Keyboard</b>
   <div class="hkeys" id="helpKeys"></div>
   <b>In the transcript</b>

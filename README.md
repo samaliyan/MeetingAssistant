@@ -102,7 +102,10 @@ Each task can use a different service; Groq can act as a backup when another ser
 ## Privacy
 
 - API keys and settings are stored only on your computer.
-- Audio is sent only to the speech-to-text service you choose (nothing leaves the computer with the local model).
+- Audio is sent only to the speech-to-text service you choose (with a local model it does not leave the computer).
+- **Text is sent to the service that translates and answers**: what is said in the meeting, the meeting topic, the job
+  advert, what you wrote in "About you" (or your CV file), and the pictures you take with Read my screen. With a Local AI
+  model for translation and answers this text stays on your computer too (reading the screen always needs a service).
 - The window is a local page served on `127.0.0.1` and protected by a random per-session key; only the window the
   program opens receives it.
 
