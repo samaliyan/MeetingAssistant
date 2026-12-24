@@ -898,6 +898,8 @@ details.more .rate-box{border:0;padding:0}
 /* recording progress */
 .recbar{display:flex;align-items:center;gap:10px;padding:8px 16px;border-bottom:1px solid var(--border);font-size:.84rem;background:var(--surface-2)}
 .recbar .rname{font-weight:650;max-width:40%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pastbar{padding:5px 16px;flex-wrap:wrap;row-gap:2px}
+.pastbar .ro{color:var(--warn-text,var(--danger));font-weight:600}
 .recbar .dlbar{flex:1;min-width:60px}
 .recbar .rtext{color:var(--muted);white-space:nowrap}
 /* summary window */
@@ -1040,6 +1042,28 @@ pre.code{direction:ltr;text-align:left;background:var(--surface-3);border-radius
 .say-out{margin-top:12px;padding:12px 14px;border-radius:12px;background:var(--accent-soft);border:1px solid transparent}
 .say-out .say-text{font-size:1.15rem;line-height:1.55;font-weight:500;white-space:pre-wrap;overflow-wrap:anywhere}
 .say-out .say-meaning{margin-top:8px;color:var(--text-2);font-family:var(--font-tr);line-height:1.85}
+.pm-row{display:flex;align-items:center;gap:10px;padding:9px 12px;border:1px solid var(--border);border-radius:11px;margin-bottom:8px;background:var(--surface)}
+.pm-row.shown{border-color:var(--accent)}
+.pm-main{flex:1;min-width:0;text-align:left;background:none;border:0;padding:0;color:var(--text);font:inherit;cursor:pointer}
+.pm-main b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pm-main:hover b{text-decoration:underline}
+.pm-main small{display:block;color:var(--muted);font-size:.78rem;margin-top:1px}
+.pm-del{border:1px solid var(--danger);border-radius:11px;padding:10px 12px;margin-bottom:8px;background:var(--surface)}
+.pm-del p{margin:0 0 8px}
+.tk-row{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid var(--border);border-radius:11px;margin-bottom:8px;background:var(--surface)}
+.tk-row input{margin-top:4px;width:16px;height:16px;flex:none}
+.tk-row.done .tk-what{text-decoration:line-through;color:var(--muted)}
+.tk-body{flex:1;min-width:0}
+.tk-what{overflow-wrap:anywhere}
+.tk-meta{font-size:.8rem;color:var(--text-2);margin-top:2px}
+.tk-quote{font-size:.82rem;color:var(--muted);margin-top:4px;overflow-wrap:anywhere}
+.tk-h{font-weight:600;margin:12px 0 6px}
+.prof-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.prof-row select{flex:1 1 180px;width:auto;min-width:140px}
+.prof-edit{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.prof-edit input{flex:1 1 180px;min-width:140px;width:auto}
+.btn.danger{background:var(--danger);border-color:var(--danger);color:#fff}
+#sbUpdate{color:var(--accent);font-weight:600}
 .sr-hit{padding:9px 12px;border:1px solid var(--border);border-radius:11px;margin-bottom:8px;background:var(--surface)}
 .sr-meta{font-size:.76rem;color:var(--muted);margin-bottom:2px}
 .sr-text{white-space:pre-wrap;overflow-wrap:anywhere}
@@ -1123,9 +1147,11 @@ pre.code{direction:ltr;text-align:left;background:var(--surface-3);border-radius
         <button data-tool="coach" role="menuitem"><span data-icon="sparkles"></span><span class="tp-text">Coach notes<small>What the coach remembers and prepared</small></span></button>
         <button data-tool="notes" role="menuitem"><span data-icon="edit"></span><span class="tp-text">Full notes<small>Your notes made complete from the transcript</small></span></button>
         <button data-tool="feedback" role="menuitem"><span data-icon="sparkles"></span><span class="tp-text">How did I do?<small>Review of the meeting, with tips</small></span></button>
-        <button data-tool="search" role="menuitem"><span data-icon="list"></span><span class="tp-text">Search past meetings…<small>Find what was said before</small></span></button>
+        <button data-tool="tasks" role="menuitem" data-part="after"><span data-icon="check"></span><span class="tp-text">Decisions and tasks<small>Who does what, by when — with the sentence said</small></span></button>
+        <button data-tool="search" role="menuitem"><span data-icon="folder"></span><span class="tp-text">Past meetings…<small>Open, search, export or delete them</small></span></button>
         <button data-tool="export" role="menuitem"><span data-icon="file"></span><span class="tp-text">Export…<small>Word, PDF, subtitles, text</small></span></button>
       </div>
+      <div class="recbar pastbar" id="pastBar" hidden><span data-icon="folder"></span><span class="rname" dir="auto"></span><span class="rtext"></span><span class="ro" hidden>Read only: changes are not kept</span><span class="spacer"></span><button class="btn sm ghost" id="pastAll">All meetings</button></div>
       <div class="recbar" id="recBar" hidden><span data-icon="file"></span><span class="rname"></span><div class="dlbar"><i></i></div><span class="rtext"></span><button class="btn sm ghost" id="recCancel">Stop</button></div>
       <div class="feed-hold" id="feedHold" hidden>Held still while you read the answer</div>
       <div class="feed-scroll" id="feed">
@@ -1171,7 +1197,7 @@ pre.code{direction:ltr;text-align:left;background:var(--surface-3);border-radius
         <p class="sc-meaning" id="sayMeaning" dir="auto"></p>
         <div class="sc-note" id="sayNote"></div>
       </div>
-      <div class="endbar" id="endBar" hidden role="status"><b>Meeting saved.</b><span class="eb-acts"><button class="btn sm soft" data-end="summary" data-part="after"><span data-icon="list"></span>Summary</button><button class="btn sm ghost" data-end="feedback" data-part="after"><span data-icon="sparkles"></span>How did I do?</button><button class="btn sm ghost" data-end="export"><span data-icon="file"></span>Export</button></span><button class="cx-x" id="endX" aria-label="Hide">×</button></div>
+      <div class="endbar" id="endBar" hidden role="status"><b>Meeting saved.</b><span class="eb-acts"><button class="btn sm soft" data-end="summary" data-part="after"><span data-icon="list"></span>Summary</button><button class="btn sm ghost" data-end="tasks" data-part="after"><span data-icon="check"></span>Tasks</button><button class="btn sm ghost" data-end="feedback" data-part="after"><span data-icon="sparkles"></span>How did I do?</button><button class="btn sm ghost" data-end="export"><span data-icon="file"></span>Export</button></span><button class="cx-x" id="endX" aria-label="Hide">×</button></div>
       <div class="newq" id="newQ" hidden role="button" tabindex="0"><b>New question</b><span id="newQText"></span><u>Show now <kbd data-k="waiting"></kbd></u></div>
       <button class="ansfail" id="ansFail" hidden></button>
       <div class="answer-body" id="answerBody"></div>
@@ -1196,6 +1222,7 @@ pre.code{direction:ltr;text-align:left;background:var(--surface-3);border-radius
     <span class="sb" id="sbQuota"></span>
     <span class="sb" id="sbUsage"></span>
     <button class="linkbtn" id="sbUnsaved" hidden style="color:var(--danger)" title="The meeting file cannot be written now">Not saved — save a copy</button>
+    <button class="linkbtn" id="sbUpdate" hidden></button>
     <span class="sb sb-right" id="sbSave"></span>
     <span class="sb ver" id="sbVer" title="Program version"></span>
   </footer>
@@ -1218,6 +1245,14 @@ pre.code{direction:ltr;text-align:left;background:var(--surface-3);border-radius
   <div class="drawer-body">
     <!-- MEETING -->
     <section class="pane" data-pane="meeting">
+      <div class="field" id="profBox">
+        <label for="profSel">Job or occasion</label>
+        <div class="prof-row"><select class="input select" id="profSel"></select>
+          <button class="btn sm" id="profNew"><span data-icon="plus"></span><span>New…</span></button>
+          <button class="btn sm ghost" id="profRen">Rename</button><button class="btn sm ghost danger-text" id="profDel">Delete</button></div>
+        <div class="prof-edit" id="profEdit" hidden><input class="input" id="profName" maxlength="40" aria-label="Name"><button class="btn sm primary" id="profOk">Create</button><button class="btn sm ghost" id="profNo">Cancel</button></div>
+        <div class="help" id="profHelp"></div>
+      </div>
       <div class="field">
         <span class="label">What do you need?</span>
         <div class="presets" role="group" aria-label="Ready choices">
@@ -1384,6 +1419,11 @@ pre.code{direction:ltr;text-align:left;background:var(--surface-3);border-radius
         <div id="creditResults" class="test-results ov-results"></div>
         <div id="modelResults" class="test-results ov-results"></div>
         <div id="selfResults" class="test-results ov-results"></div></div>
+
+      <div class="field" id="loBox">
+        <label class="toggle"><input type="checkbox" id="loOn"><span class="switch"></span><span class="tt"><b>Everything on this computer</b><span id="loHelp">Speech to text, translation and answers are made by the models on this computer, and the program sends nothing to the internet. Reading the screen, links and downloads stop working while it is on. Turning it off brings your services back.</span></span></label>
+        <div class="result bad" id="loMiss" hidden></div>
+      </div>
 
       <div class="step">
         <div class="step-head"><span class="step-num"><span data-icon="key"></span></span><div><h3>Your services</h3>
@@ -1643,6 +1683,10 @@ pre.code{direction:ltr;text-align:left;background:var(--surface-3);border-radius
       <pre class="logbox" id="logBox" dir="ltr"></pre>
         </div>
       </details>
+      <div class="field">
+        <label class="toggle"><input type="checkbox" data-key="check_updates"><span class="switch"></span><span class="tt"><b>Tell me when there is a new version</b><span>Once a day the program asks GitHub for the newest version number. Nothing about you or your meetings is sent, and nothing is installed by itself.</span></span></label>
+        <div class="input-row" style="margin-top:6px"><button class="btn sm ghost" id="updNow"><span data-icon="refresh"></span><span>Look for a new version now</span></button><span class="help" id="updRes"></span></div>
+      </div>
       <button class="btn ghost" id="wizAgain" style="align-self:flex-start"><span data-icon="play"></span><span>Open the guided start again</span></button>
     </section>
   </div>
@@ -1877,12 +1921,17 @@ function connect(){
 function handle(m){
   switch(m.type){
     case "hello": S.fbBusy = false; S.scrBusy = false; return onHello(m);
-    case "config": S.cfg = Object.assign(m.config, inflightSave, pendingSave); if(m.proxy) S.proxy = m.proxy; applyConfig(); fillDrawer(false); return;   // (a change still on its way is not undone)
+    case "config":
+      if(S.cfg && m.config.profile !== S.cfg.profile){                   // (6.46) another job was chosen in another window: what is typed
+        if(Object.keys(pendingSave).length) saveNow();                   // here goes to its own job, and the fields show the new one
+        S.cfg = m.config; if(m.proxy) S.proxy = m.proxy; applyConfig(); fillDrawer(true); renderProfiles(true); renderEmpty(); return;
+      }
+      S.cfg = Object.assign(m.config, inflightSave, pendingSave); if(m.proxy) S.proxy = m.proxy; applyConfig(); fillDrawer(false); return;   // (a change still on its way is not undone)
     case "running": if(!m.running) S.paused = false;
       if(m.running && !OVERLAY && wizOpen()) closeWizard();              // (F9 while it is open: a meeting is never hidden)
       if(S.running && !m.running && !OVERLAY) S.endShow = true;          // the meeting just ended: what to do next
       if(m.running) S.endShow = false;
-      $("#endBar").hidden = !(S.endShow && !m.running && !m.stopping && S.entries.size); if(S.running !== m.running) setTimeout(renderAnswer, 0); S.running=m.running; S.stopping=m.stopping; S.monitoring=m.monitoring; S.startedAt=m.started_at; if(m.session_file) S.sessionFile=m.session_file; S.resume=m.resume||null; if(m.has_audio !== undefined) S.hasAudio = !!m.has_audio; if(m.running) stopPlay(); renderRunning(); refreshPlay(); return;
+      $("#endBar").hidden = !(S.endShow && !m.running && !m.stopping && S.entries.size); if(S.running !== m.running) setTimeout(renderAnswer, 0); S.running=m.running; if(m.topic !== undefined) S.topic = m.topic; S.stopping=m.stopping; renderProfiles(true); S.monitoring=m.monitoring; S.startedAt=m.started_at; if(m.session_file) S.sessionFile=m.session_file; S.resume=m.resume||null; if(m.has_audio !== undefined) S.hasAudio = !!m.has_audio; if(m.running) stopPlay(); renderRunning(); refreshPlay(); return;
     case "level": return onLevel(m);
     case "speaking": return onSpeaking(m);
     case "entry": return upsertEntry(m.entry);
@@ -1918,6 +1967,8 @@ function handle(m){
     case "coach": S.coach = m.coach; renderCoach(); return;
     case "answer_check": S.check = m.check; renderCoach(); return;
     case "model_news": S.newsN = m.new || 0; renderNewsN(); return;
+    case "update": S.update = m.update || null; renderUpdate(); return;
+    case "tasks": return onTasks(m);
     case "coach_notes": S.notes = m.notes; if(TM.kind === "coach") openNotes(true); return;
     case "local": S.local = m.local; renderLocal(); renderSttMode(); return;
     case "llm": S.llm = m.llm; renderLlm(); return;
@@ -1929,7 +1980,7 @@ function handle(m){
     case "summary": return onSummary(m);
     case "say": return onSay(m);
     case "say_mode": S.sayMode = !!m.on; renderSayBtn(); if(m.on) showSayCard({state: "on"}); else if(S.say && S.say.state === "on") hideSayCard(); else if(S.say) showSayCard(S.say); return;
-    case "names": if(!m.session_file || !S.sessionFile || m.session_file === S.sessionFile) setNames(m.names); return;
+    case "names": if(!m.session_file || m.session_file === S.sessionFile) setNames(m.names); return;
     case "notes_full": return onNotesFull(m);
     case "meeting_found": return onMeetingFound(m);
     case "feedback": return onFeedback(m);
@@ -1950,10 +2001,12 @@ function clearTranscript(){
 }
 function newSession(m){
   flushNotes();
-  S.endShow = false; $("#endBar").hidden = true;
-  S.names = m.names || {}; S.myNotes = m.my_notes || ""; S.notesFull = m.notes_full || ""; S.nfState = ""; S.say = null; hideSayCard();
+  S.endShow = false; $("#endBar").hidden = true; S.topic = m.topic || "";
+  if(["tasks", "notes", "feedback", "coach"].includes(TM.kind)) closeTool();      // (they show the meeting before)
+  S.fbScores = m.feedback_scores || {}; S.fbBusy = false; S.fbLast = null; S.tkNote = "";
+  S.names = m.names || {}; S.myNotes = m.my_notes || ""; S.notesFull = m.notes_full || ""; S.nfState = ""; S.tasks = m.tasks || []; S.tkState = ""; S.readonly = !!m.readonly; S.say = null; hideSayCard();
   clearTranscript(); S.sessionFile = m.session_file || ""; fillNotes(); S.recName = m.recording || ""; S.hasAudio = !!m.has_audio; S.summary = m.summary || ""; S.feedback = m.feedback || ""; S.fbStats = null; S.paused = false; S.notes = m.coach_notes || {};
-  replayEntries(m.entries); S.sumLines = S.fbLines = S.entries.size; S.countFile = S.sessionFile;
+  replayEntries(m.entries); S.sumLines = S.fbLines = S.tkLines = S.entries.size; S.countFile = S.sessionFile;
   if((m.entries || []).length) feed.scrollTop = feed.scrollHeight;
   S.sumState = ""; $("#sumBody").innerHTML = ""; $("#sumNote").innerHTML = ""; $("#sumModal").hidden = true;
   renderTitle();
@@ -1973,6 +2026,7 @@ function onHello(m){
   if(notesTimer && $("#myNotes").dataset.file === (m.session_file || "")) m.my_notes = $("#myNotes").value;   // a reconnect never undoes typing
   else flushNotes();
   S.names = m.names || {}; S.myNotes = m.my_notes || ""; S.notesFull = m.notes_full || ""; S.sayMode = !!m.say_mode; fillNotes();
+  S.tasks = m.tasks || []; S.tkState = m.tasks_busy ? "working" : ""; S.tkNote = m.tasks_busy ? "Reading the meeting…" : ""; S.topic = m.topic || ""; S.readonly = !!m.readonly; S.update = m.update || null; renderUpdate();
   if(S.sayMode) showSayCard({state: "on"});
   clearTranscript(); renderTitle();
   S.coach = m.coach || null; S.check = m.answer_check || null; S.notes = m.coach_notes || {}; S.overlay = !!m.overlay; renderOverlayBtn();
@@ -1983,6 +2037,9 @@ function onHello(m){
   applyConfig(); fillDrawer(true); renderRunning(); renderFooter(); renderAnswer(); renderHide();
   if(S.lastTab === "audio" && $("#drawer").classList.contains("open")) loadDevices();
   if(!S.audioOk) showBanner("error", "The audio library is missing. Install the program again (MeetingAssistant-Setup.exe from the release page).");
+  if(!S.entries.size) feed.scrollTop = 0;
+  if(S.tkLines === undefined || S.tkFile !== S.sessionFile){ S.tkLines = S.entries.size; S.tkFile = S.sessionFile; }
+  renderPast(); if(TM.kind === "tasks") showTasks();
   if(S.firstHello && !S.cfg.ready && !OVERLAY) openWizard();
   S.firstHello = false;
 }
@@ -2300,6 +2357,7 @@ function lineKeyOf(c){
 }
 function applyConfig(){
   const c = S.cfg; if(!c) return;
+  renderProfiles(); renderLocalOnly();
   applyFeatures();
   paintKeys(); renderKeyHelp(); renderKeysPane();
   const kk = JSON.stringify([c.keys, c.hotkeys]);
@@ -2343,6 +2401,7 @@ function applyConfig(){
 
 /* ---------- running state ---------- */
 function renderRunning(){
+  renderPast();
   renderSubsSoon(); renderModeBar();
   if(OVERLAY) renderAnswerIfIdle();                      // the overlay's waiting view follows the meeting starting / stopping
   const pill = $("#statusPill"), txt = $("#statusText"), btn = $("#startBtn");
@@ -3537,12 +3596,13 @@ function renderEmpty(){
     <ul class="checklist">
       <li><span class="ck-icon ${keyOk && !netBad?"done":"todo"}">${icon(keyOk && !netBad?"check":keyOk?"alert":"key")}</span><span class="ck-body"><div class="ck-title">Services</div><div class="ck-sub">${!keyOk ? "Needed to start — Groq is free, or use any other service" : netBad ? "Not reachable right now — check the internet / VPN" : esc(svcLine(c))}</div></span><button class="btn sm ${keyOk?"ghost":"primary"}" data-go="connection">${keyOk?"Change":"Set up"}</button></li>
       <li><span class="ck-icon done">${icon("globe")}</span><span class="ck-body"><div class="ck-title">Meeting language</div><div class="ck-sub">${esc((c.languages || []).map(langName).join(" or ") || "—")} → ${esc(myLang().name)}</div></span><button class="btn sm ghost" data-go="meeting" data-to="#langChips">Change</button></li>
+      ${(c.profiles || []).length > 1 ? `<li><span class="ck-icon done">${icon("folder")}</span><span class="ck-body"><div class="ck-title">Job or occasion</div><div class="ck-sub">Topic, advert, About you and words of this job</div></span><select class="input select" id="emptyProf" aria-label="Job or occasion" style="width:auto;max-width:45%">${c.profiles.map(p => `<option${p.name === c.profile ? " selected" : ""}>${esc(p.name)}</option>`).join("")}</select></li>` : ""}
       <li><span class="ck-icon ${c.context?"done":""}">${icon(c.context?"check":"text")}</span><span class="ck-body"><div class="ck-title">Meeting topic</div><div class="ck-sub">${c.context?esc(c.context):"Optional — improves answers"}</div></span><button class="btn sm ghost" data-go="meeting">${c.context?"Edit":"Add"}</button></li>
       <li><span class="ck-icon ${aboutOk?"done":"todo"}">${icon(aboutOk?"check":"text")}</span><span class="ck-body"><div class="ck-title">About you</div><div class="ck-sub">${aboutOk ? esc(aboutFile ? "File: " + aboutFile : c.about_me) : "Recommended — otherwise answers contain [placeholders]"}</div></span><button class="btn sm ${aboutOk?"ghost":"soft"}" data-go="answers">${aboutOk?"Edit":"Add"}</button></li>
       <li class="tip"><span class="ck-icon">${icon("headphones")}</span><span class="ck-body"><div class="ck-title">Tip: use headphones</div><div class="ck-sub">Then your microphone does not hear the other side</div></span><button class="btn sm ghost" data-go="audio">Test audio</button></li>
     </ul>
     <div class="empty-actions">${keyOk ? `<button class="btn primary lg" id="bigStart">${icon("play")}Start meeting${kbd("start")}</button>` : `<button class="btn primary lg" id="bigWiz">${icon("play")}Guided start</button>`}${S.resume ? `<button class="btn ghost lg" id="bigResume">${icon("refresh")}Continue last meeting (${S.resume.lines} lines)</button>` : ""}</div>
-    ${S.resume ? `<p class="help" style="margin-top:12px"><button class="linkbtn" id="bigOpenLast">Open the last meeting</button> to read it, get its summary, review or export it — nothing is listened to.</p>` : ""}
+    ${S.resume ? `<p class="help" style="margin-top:12px"><button class="linkbtn" id="bigOpenLast">Open the last meeting</button> to read it, get its summary, review or export it — nothing is listened to. <button class="linkbtn" id="bigPast">All past meetings</button></p>` : ""}
   </div>`;
   box.querySelectorAll("[data-go]").forEach(b => b.onclick = () => {
     openDrawer(b.dataset.go);
@@ -3551,6 +3611,8 @@ function renderEmpty(){
   });
   const bo = $("#bigOpenLast"); if(bo) bo.onclick = async () => { const r = await api("open_last", {}); if(!r.ok) toast("warn", r.error || "Could not open it."); };
   const bs0 = $("#bigStart"), bz = $("#bigWiz"); if(bs0) bs0.onclick = () => toggleRun(false); if(bz) bz.onclick = () => openWizard();
+  const bp = $("#bigPast"); if(bp) bp.onclick = () => openSearch();
+  const ep = $("#emptyProf"); if(ep) ep.onchange = () => profileDo("use", ep.value);
   const br = $("#bigResume"); if(br) br.onclick = () => toggleRun(true);
 }
 
@@ -3776,7 +3838,19 @@ $("#ansPrev").onclick = () => stepAnswer(-1);
 $("#ansNext").onclick = () => stepAnswer(1);
 
 /* ---------- title, pause ---------- */
+function renderPast(){                                       // which saved meeting is on screen (nothing is running)
+  const bar = $("#pastBar"); if(!bar || !S.cfg) return;
+  const d = /_(\d{4})-(\d\d)-(\d\d)_(\d\d)-(\d\d)/.exec(basename(S.sessionFile || ""));
+  bar.hidden = OVERLAY || !!S.running || !!S.stopping || !S.sessionFile || !d || !S.entries.size || !$("#recBar").hidden;
+  if(bar.hidden) return;
+  bar.querySelector(".rname").textContent = bar.querySelector(".rname").title = S.topic || "Saved meeting";
+  bar.querySelector(".rtext").textContent = `${+d[3]} ${"Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ")[d[2] - 1]} ${d[1]}, ${d[4]}:${d[5]}`;
+  bar.querySelector(".ro").hidden = !S.readonly;
+}
+$("#pastAll").onclick = () => openSearch();
+const savedNote = t => S.readonly ? `${icon("alert")}This file is only read, so this text is not kept. Copy or export it if you need it.` : `${icon("check")}${t}`;
 function renderTitle(){
+  renderPast();
   $("#feedTitle").textContent = S.recName && S.recName !== "saved" ? "Recording: " + S.recName : S.recName === "saved" ? "Recording" : ({video: "Subtitles", inperson: "Conversation", screen: "Questions from the screen"}[curMode()] || "Live transcript");
 }
 async function togglePause(){
@@ -3911,13 +3985,13 @@ function mdLite(t, perLine){
 }
 function showSummary(){ $("#sumModal").hidden = false; setTimeout(() => $("#sumClose").focus(), 0); }
 function onSummary(m){
-  if(m.session_file && S.sessionFile && m.session_file !== S.sessionFile) return;
+  if(m.session_file && m.session_file !== S.sessionFile) return;
   S.sumState = m.state;
   if(m.text) $("#sumBody").innerHTML = mdLite(m.text);
   const note = $("#sumNote");
   if(m.state === "working"){ if(!m.text) $("#sumBody").innerHTML = ""; note.innerHTML = `<span class="spinner"></span>${esc(m.note || "Writing…")}`; }
   else if(m.state === "streaming") note.innerHTML = `<span class="spinner"></span>Writing…`;
-  else if(m.state === "done"){ S.summary = m.text; S.sumLines = S.entries.size; note.innerHTML = `${icon("check")}Saved at the end of the meeting file.`; }
+  else if(m.state === "done"){ S.summary = m.text; S.sumLines = S.entries.size; note.innerHTML = savedNote("Saved at the end of the meeting file."); }
   else if(m.state === "error") note.innerHTML = `${icon("alert")}${esc(m.note || "The summary failed.")}`;
   $("#sumAgain").disabled = ["working", "streaming"].includes(m.state);
 }
@@ -4082,14 +4156,15 @@ function renderFooter(){
   const n = S.net || {}, net = $("#sbNet");
   const via = S.proxy && S.proxy[0] ? ` · via proxy` : "";
   let dot = "", txt = "Not connected yet";
-  if(n.ok === true){ dot = "ok"; txt = `<b>${esc(n.name || "Groq")}</b> ${n.ms!=null ? n.ms+" ms" : "connected"}${via}`; }
+  if(S.cfg && S.cfg.local_only){ dot = "ok"; txt = "<b>Everything on this computer</b>"; }
+  else if(n.ok === true){ dot = "ok"; txt = `<b>${esc(n.name || "Groq")}</b> ${n.ms!=null ? n.ms+" ms" : "connected"}${via}`; }
   else if(n.ok === false){
     dot = "bad";
     const raw = /object has no attribute|Traceback|Error\(|\bNone\b|^\w+Error\b/.test(n.error || "");   // a program error is not shown as is
     txt = `<b>Offline</b> ${esc(raw ? "connection problem (details in the log)" : n.error || "")}`;
   }
   net.innerHTML = `<span class="dot ${dot}"></span><span class="ellipsis">${txt}</span>`;
-  net.title = n.error || (S.proxy[0] ? "Proxy: "+S.proxy[0] : "");
+  net.title = S.cfg && S.cfg.local_only ? "Nothing is sent to the internet (Setup › Services)" : n.error || (S.proxy[0] ? "Proxy: "+S.proxy[0] : "");
   const st = S.stats || {}, f = (v, plus) => v==null ? "–" : (plus ? "+" : "") + v.toFixed(1) + "s";
   $("#sbDelay").innerHTML = (st.text!=null || S.running) ? `Delay after speech: text <b>${f(st.text)}</b> · translation <b>${f(st.translation, 1)}</b> · answer <b>${f(st.answer, 1)}</b>` : "";
   const sm = S.running ? S.speechMode : null;
@@ -4120,7 +4195,7 @@ function renderFooter(){
                                : `<button class="linkbtn" id="openFolder">${icon("folder")} Saved meetings</button>`);
   if(sv.dataset.html !== html){
     sv.dataset.html = html; sv.innerHTML = html;
-    $("#openFolder").onclick = async () => { const r = await api("open_folder"); if(!r.ok) toast("error", r.error || "Could not open it."); };
+    $("#openFolder").onclick = async () => { if(!S.sessionFile) return openSearch(); const r = await api("open_folder"); if(!r.ok) toast("error", r.error || "Could not open it."); };
     $("#logLink").onclick = () => openDrawer("log");
   }
 }
@@ -4262,6 +4337,11 @@ function fillDrawer(force){
 
 let saveTimer = null, pendingSave = {}, saveFails = 0, inflightSave = {};
 function queueSave(obj){
+  if(S.cfg && Object.keys(obj).length){
+    const job = S.cfg.profile || "";                         // the job these fields belong to; what waits for another one goes by itself
+    if(pendingSave.for_profile !== undefined && pendingSave.for_profile !== job){ sendFor(pendingSave); pendingSave = {}; }
+    pendingSave.for_profile = job;
+  }
   Object.assign(pendingSave, obj);
   clearTimeout(saveTimer);
   $("#savedState").className = "saved"; $("#savedState").textContent = "Saving…";
@@ -4269,6 +4349,12 @@ function queueSave(obj){
 }
 /* (6.44) one save after the other, so an older one never lands last; Start waits for them (settingsReady) */
 let saveChain = Promise.resolve();
+function sendFor(body, n = 0){
+  alsoSave(saveChain.then(() => api("save_config", body)).then(r => {
+    if(r.ok || r.applied) return;
+    if(n < 5) setTimeout(() => sendFor(body, n + 1), 3000); else toast("error", `The last change for “${body.for_profile || "General"}” could not be saved.`);
+  }));
+}
 const provFlush = {};
 function saveNow(){ clearTimeout(saveTimer); return saveChain = saveChain.then(sendSave, sendSave); }
 let keyFlush = null;
@@ -4296,7 +4382,8 @@ async function sendSave(){
     }
     else {
       // keep what was typed (newer changes win) and try again, so nothing is silently lost
-      pendingSave = Object.assign({}, body, pendingSave);
+      if(pendingSave.for_profile !== undefined && pendingSave.for_profile !== body.for_profile) sendFor(body, 1);
+      else pendingSave = Object.assign({}, body, pendingSave);
       saveFails++;
       $("#savedState").className = "saved show"; $("#savedState").textContent = "Not saved yet — retrying…";
       if(saveFails === 1) toast("error", (r.error || "Could not save.") + " Retrying…");
@@ -4553,6 +4640,7 @@ function renderOverview(){
   const rows = ["stt", "tr", "ans"].map(t => T[t]).filter(r => r && r.used !== false);
   const bad = rows.filter(r => !r.ok);
   let h = bad.length ? `<div class="ov-head bad">${icon("alert")}Not ready yet — ${bad.length === 1 ? "one task needs" : bad.length + " tasks need"} a service<span class="sub">Groq (free) or any other service</span></div>`
+    : c.local_only ? `<div class="ov-head ok">${icon("check")}Ready — everything is done on this computer</div>`
     // (6.44) "Ready" only when the service really answered: a saved key can be wrong or out of reach
     : S.net && S.net.ok === false ? `<div class="ov-head bad">${icon("alert")}Not working yet<span class="sub">${esc((S.net.name || "The service") + ": " + (S.net.error || "no answer"))}</span></div>`
     : S.net && S.net.ok === true || S.testedKey === svcKey() ? `<div class="ov-head ok">${icon("check")}Ready — every part you use has a service</div>`
@@ -4575,7 +4663,7 @@ function renderOverview(){
   $("#whoSummary").textContent = several ? "" : "one service does everything"; $("#whoSummary").className = "opt-state off";
   $$(".astat").forEach(el => { const r = T[el.dataset.stat] || {}; el.className = "astat " + (r.ok ? "ok" : "bad"); el.innerHTML = icon(r.ok ? "check" : "alert"); el.title = r.ok ? "" : r.why || ""; });
   const bk = $("#backupRow"), inp = bk.querySelector("input");
-  inp.disabled = !c.has_key; bk.style.opacity = c.has_key ? "" : ".55";
+  inp.disabled = !c.has_key || c.local_only; bk.style.opacity = inp.disabled ? ".55" : "";
   $("#backupHelp").textContent = c.has_key ? "If a chosen service fails or runs out of credit, Groq continues so the meeting never stops."
                                           : "Needs a Groq key. Without it, a failing service stops that task.";
 }
@@ -5347,7 +5435,7 @@ function placeTools(){
 }
 addEventListener("resize", () => { if(!$("#toolPop").hidden) placeTools(); });
 document.addEventListener("click", ev => { if(!$("#toolPop").hidden && !ev.target.closest("#toolPop")) $("#toolPop").hidden = true; });
-const TOOL_RUN = {notes: () => openFullNotes(false), jobprep: () => openJobPrep(), practice: () => openPractice(), coach: () => openNotes(), screen: () => openScreen(), say: () => openSay(), feedback: () => openFeedback(false), search: () => openSearch(), export: () => openExport()};
+const TOOL_RUN = {notes: () => openFullNotes(false), jobprep: () => openJobPrep(), practice: () => openPractice(), coach: () => openNotes(), screen: () => openScreen(), say: () => openSay(), feedback: () => openFeedback(false), search: () => openSearch(), tasks: () => openTasks(), export: () => openExport()};
 $$("#toolPop [data-tool]").forEach(b => b.onclick = () => { $("#toolPop").hidden = true; TOOL_RUN[b.dataset.tool](); });
 $$("#endBar [data-end]").forEach(b => b.onclick = () => { const k = b.dataset.end; if(k === "summary") $("#summaryBtn").click(); else TOOL_RUN[k](); });
 $("#endX").onclick = () => { S.endShow = false; $("#endBar").hidden = true; };
@@ -5355,6 +5443,7 @@ function renderToolBtns(){
   const f = $('#toolPop [data-tool="feedback"]'), x = $('#toolPop [data-tool="export"]');
   if(f) f.disabled = S.entries.size < 3;
   if(x) x.disabled = S.entries.size < 1;
+  const t = $('#toolPop [data-tool="tasks"]'); if(t) t.disabled = S.entries.size < 2;
 }
 
 /* read my screen: Tools › Read my screen shows the choice first; the keys read at once with what was chosen there */
@@ -5543,14 +5632,14 @@ function renderNotes(){
   const box = $("#notesBox"); if(!box) return;
   box.hidden = !featOn("notes") || OVERLAY || !(S.running || S.sessionFile);
   const nf = $("#notesFull"); if(nf) nf.hidden = S.running;
-  const lab = $("#notesLabel"); if(lab) setH(lab, "My notes" + (S.running ? "" : `<span class="n-last"> · last meeting</span>`));
+  const lab = $("#notesLabel"); if(lab) setH(lab, "My notes" + (S.running ? "" : `<span class="n-last"> · this saved meeting</span>`));
 }
 function fillNotes(){
   const t = $("#myNotes"); if(!t) return;
   if((document.activeElement !== t && !notesTimer) || t.dataset.file !== (S.sessionFile || "")) t.value = S.myNotes || "";   // (never over what is being typed)
-  t.dataset.file = S.sessionFile || "";
+  t.dataset.file = S.sessionFile || ""; t.readOnly = !!S.readonly;
   if(t.value && !$("#notesBox").open) $("#notesBox").open = true;
-  $("#notesState").textContent = "";
+  $("#notesState").textContent = S.readonly ? "Read only" : "";
   renderNotes();
 }
 var notesTimer = null, notesSeq = 0;
@@ -5568,6 +5657,7 @@ async function saveNotes(){
   if(seq !== notesSeq || file !== S.sessionFile) return;          // a newer save, or another meeting meanwhile
   $("#notesState").textContent = r.ok ? "Saved" : "Not saved";
 }
+function dropNotes(){ clearTimeout(notesTimer); notesTimer = null; }
 function flushNotes(){                                     // before another meeting is shown: the typed text is kept with its own meeting
   if(notesTimer){ saveNotes(); }
 }
@@ -5597,12 +5687,12 @@ function showFullNotes(m){
   $("#toolBody").innerHTML = (m.text ? `<div ${rtlAttr()} class="rtl-text">${mdLite(m.text)}</div>`
     : !busy && !S.myNotes ? `<p class="help">You wrote no notes, so the notes are written from the transcript alone.</p>` : "");
   $("#toolNote").innerHTML = busy ? `<span class="spinner"></span>${esc(m.note || "Writing…")}`
-    : m.state === "error" ? `${icon("alert")}${esc(m.note || "It failed.")}` : m.state === "done" ? `${icon("check")}Saved in the meeting file.` : "";
+    : m.state === "error" ? `${icon("alert")}${esc(m.note || "It failed.")}` : m.state === "done" ? savedNote("Saved in the meeting file.") : "";
   toolActions([{icon: "refresh", text: S.notesFull ? "Write again" : "Make full notes", disabled: busy || S.running, run: () => openFullNotes(true)},
                {icon: "copy", text: "Copy", disabled: !m.text, run: () => copyText($("#toolBody").innerText.trim(), "Notes copied.")}]);
 }
 function onNotesFull(m){
-  if(m.session_file && S.sessionFile && m.session_file !== S.sessionFile) return;
+  if(m.session_file && m.session_file !== S.sessionFile) return;
   S.nfState = m.state;
   if(m.state === "done") S.notesFull = m.text || "";
   if(TM.kind === "notes") showFullNotes(m);
@@ -5684,19 +5774,19 @@ function showFeedback(m){
   const busy = ["working", "streaming"].includes(m.state);
   $("#toolBody").innerHTML = statTiles(m.stats || S.fbStats) + scoreBox(S.fbScores) + `<div ${rtlAttr()} class="rtl-text">${m.text ? mdLite(m.text) : ""}</div>`;
   $("#toolNote").innerHTML = busy ? `<span class="spinner"></span>${esc(m.note || "Writing the review…")}`
-    : m.state === "error" ? `${icon("alert")}${esc(m.note || "It failed.")}` : m.state === "done" ? `${icon("check")}Saved at the end of the meeting file.` : "";
+    : m.state === "error" ? `${icon("alert")}${esc(m.note || "It failed.")}` : m.state === "done" ? savedNote("Saved at the end of the meeting file.") : "";
   toolActions([{icon: "refresh", text: "Write again", disabled: busy, run: () => openFeedback(true)},
                {icon: "copy", text: "Copy", disabled: !m.text, run: () => copyText($("#toolBody").innerText.trim(), "Review copied.")}]);
 }
 function onFeedback(m){
   if(m.state === "scores"){
-    if(m.session_file && S.sessionFile && m.session_file !== S.sessionFile) return;
+    if(m.session_file && m.session_file !== S.sessionFile) return;
     S.fbScores = m.scores || {};
     if(TM.kind === "feedback") showFeedback(S.fbLast || {state: "done", text: S.feedback, stats: m.stats});
     return;
   }
   if(["done", "error"].includes(m.state)) S.fbBusy = false;
-  if(m.session_file && S.sessionFile && m.session_file !== S.sessionFile) return;
+  if(m.session_file && m.session_file !== S.sessionFile) return;
   if(m.state === "working") S.fbScores = {};
   if(m.stats) S.fbStats = m.stats;
   if(m.state === "done"){ S.feedback = m.text; S.fbLines = S.entries.size; }
@@ -5825,7 +5915,9 @@ function prAsk(resume){
   const ta = $("#prText"); if(resume && p.draft) ta.value = p.draft; ta.focus();
   ta.onkeydown = ev => { if(ev.key === "Enter" && (ev.ctrlKey || ev.metaKey) && !ev.isComposing){ ev.preventDefault(); prDone(); } };
   prTick(p);
-  if(p.speak){ try{ speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(q.q); u.lang = /[\u0600-\u06FF]/.test(q.q) ? "fa-IR" : (p.kind === "english" ? "en-US" : ""); speechSynthesis.speak(u); }catch{} }
+  if(p.speak){ try{ speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(q.q); u.lang = /[\u0600-\u06FF]/.test(q.q) ? "fa-IR" : (p.kind === "english" ? "en-US" : "");
+    const own = !S.cfg.local_only || speechSynthesis.getVoices().find(x => x.localService && x.lang.slice(0, 2) === (u.lang || navigator.language || "en").slice(0, 2));   // (some voices of the browser are online)
+    if(own){ if(own !== true) u.voice = own; speechSynthesis.speak(u); } }catch{} }
 }
 function prTick(p){
   clearInterval(PR.timer);
@@ -5958,7 +6050,7 @@ function openSay(){
 /* search in past meetings */
 const DAYS = [["7", "Last 7 days"], ["30", "Last 30 days"], ["90", "Last 3 months"], ["180", "Last 6 months"], ["365", "Last year"], ["0", "All time"]];
 function openSearch(){
-  openTool("search", "Search past meetings", "list");
+  openTool("search", "Past meetings", "folder");
   const cur = String((S.cfg || {}).search_days || "90");
   $("#toolBody").innerHTML = `<div class="input-row" style="flex-wrap:wrap;align-items:center">
       <input class="input" id="srQ" placeholder="A word, or a question about your earlier meetings" maxlength="200" style="min-width:220px">
@@ -5966,10 +6058,18 @@ function openSearch(){
       <button class="btn primary" id="srGo">${icon("check")}Search</button></div>
     <label class="toggle" style="margin:10px 0" data-part="answers"><input type="checkbox" id="srAsk"><span class="switch"></span><span class="tt"><b>Also answer my question from what was said</b><span>Uses your AI service on the best matches, and says on which day it was said.</span></span></label>
     <div id="srOut"></div>`;
-  $("#toolNote").innerHTML = ""; toolActions([]);
+  $("#toolNote").innerHTML = ""; toolActions([{icon: "folder", text: "Open the folder", run: () => api("open_folder").then(r => { if(!r.ok) toast("warn", r.error); })}]);
   let seq = 0;
+  const list = async () => {
+    const my = ++seq; $("#srGo").disabled = false;
+    $("#srOut").innerHTML = `<div class="help"><span class="spinner"></span> Reading the list…</div>`;
+    const r = await api("meetings");
+    if(my !== seq || TM.kind !== "search") return;
+    if(!r.ok){ $("#srOut").innerHTML = `<div class="result bad">${icon("alert")}<span>${esc(r.error || "It failed.")}</span></div>`; return; }
+    paintMeetings($("#srOut"), r.items, list);
+  };
   const go = async () => {
-    const q = $("#srQ").value.trim(); if(!q) return $("#srQ").focus();
+    const q = $("#srQ").value.trim(); if(!q){ $("#srQ").focus(); return list(); }
     const my = ++seq, ask = $("#srAsk").checked, days = +$("#srDays").value;
     $("#srGo").disabled = true; $("#srOut").innerHTML = `<div class="help"><span class="spinner"></span> Searching…</div>`;
     const r = await api("search_meetings", {query: q, days, ask});
@@ -5982,15 +6082,212 @@ function openSearch(){
     let h = `<div class="help" style="margin-bottom:8px">${r.matches.length} result${r.matches.length === 1 ? "" : "s"} in ${r.checked} saved meeting${r.checked === 1 ? "" : "s"} (${esc(span)}).${r.more ? " Only the best and newest are shown; older meetings may hold more: write another word to narrow it." : ""}</div>`;
     if(r.answer) h += `<div class="sr-answer" ${rtlAttr()}>${mdLite(r.answer)}</div>`;
     else if(ask && r.answer_error) h += `<div class="result bad">${icon("alert")}<span>${esc(r.answer_error)}</span></div>`;
-    h += r.matches.map(m => `<div class="sr-hit"><div class="sr-meta" dir="ltr">${esc(m.date)}${m.time ? " · " + esc(m.time) : ""} · ${esc(m.who)}</div><div class="sr-text" dir="auto">${hl(m.text)}</div></div>`).join("");
+    h += r.matches.map(m => `<div class="sr-hit"><div class="sr-meta" dir="ltr">${esc(m.date)}${m.time ? " · " + esc(m.time) : ""} · ${esc(m.who)} <button class="linkbtn" data-open="${esc(m.file)}">Open this meeting</button></div><div class="sr-text" dir="auto">${hl(m.text)}</div></div>`).join("");
     if(!r.matches.length) h += `<div class="help">Nothing found. Try one word, or a longer time range.</div>`;
-    $("#srOut").innerHTML = h;
+    $("#srOut").innerHTML = `<button class="linkbtn" id="srAll" style="margin-bottom:8px">← All meetings</button>` + h;
+    $("#srAll").onclick = () => { $("#srQ").value = ""; list(); $("#srQ").focus(); };
+    $$("#srOut [data-open]").forEach(b => b.onclick = () => openMeeting(b.dataset.open));
   };
   $("#srGo").onclick = go;
   $("#srQ").onkeydown = ev => { if(ev.key === "Enter"){ ev.preventDefault(); go(); } };
+  $("#srQ").oninput = () => { if(!$("#srQ").value.trim() && $("#srAll")) list(); };
   $("#srDays").onchange = () => { if(S.cfg){ S.cfg.search_days = $("#srDays").value; queueSave({search_days: $("#srDays").value}); } if($("#srQ").value.trim()) go(); };
   setTimeout(() => $("#srQ").focus(), 0);
+  list();
 }
+const fmtSize = n => n > 1048576 ? (n / 1048576).toFixed(n > 10485760 ? 0 : 1) + " MB" : Math.max(1, Math.round(n / 1024)) + " KB";
+function paintMeetings(box, items, reload){
+  if(!items.length){ box.innerHTML = `<div class="help">No meetings are saved yet. Each meeting and each transcribed file appears here after it ends.</div>`; return; }
+  const day = t => new Date(t * 1000).toLocaleString("en-GB", {weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit"});
+  const facts = m => [`${m.lines} line${m.lines === 1 ? "" : "s"}`, m.minutes ? `${m.minutes} min` : "", m.summary && "summary", m.tasks && "tasks", m.feedback && "review", m.sound && "sound", fmtSize(m.size)].filter(Boolean).join(" · ");
+  const total = items.reduce((a, m) => a + m.size, 0);
+  box.innerHTML = `<div class="help" style="margin-bottom:8px">${items.length} meeting${items.length === 1 ? "" : "s"}, ${fmtSize(total)}, all on this computer.</div>`
+    + items.map((m, i) => `<div class="pm-row${m.shown ? " shown" : ""}" data-i="${i}"><button class="pm-main" title="Open it: read, summary, tasks, export"><b dir="auto">${esc(m.topic || (m.recording ? "Recording" : "Meeting without a topic"))}</b>
+        <small dir="ltr">${m.recording ? "Recording · " : ""}${esc(day(m.t))}${m.busy ? " · <b style='display:inline'>now running</b>" : m.shown ? " · on screen" : ""}</small><small dir="ltr">${esc(facts(m))}</small></button>
+      ${m.last && !m.busy && !S.running ? `<button class="btn sm ghost" data-act="resume" title="Go on with this meeting in the same file">Continue</button>` : ""}
+      <button class="btn icon ghost danger-text" data-act="del" title="Delete this meeting" aria-label="Delete this meeting"${m.busy ? " disabled" : ""}>${icon("trash")}</button></div>`).join("");
+  box.querySelectorAll(".pm-row").forEach(row => {
+    const m = items[+row.dataset.i], del = row.querySelector('[data-act="del"]'), re = row.querySelector('[data-act="resume"]');
+    row.querySelector(".pm-main").onclick = () => m.busy ? closeTool() : openMeeting(m.file);
+    if(re) re.onclick = () => { closeTool(); toggleRun(true); };
+    del.onclick = () => {                                  // asked in the list itself, under the meeting it is about
+      box.querySelectorAll(".pm-del").forEach(x => x.remove());
+      const q = document.createElement("div"); q.className = "pm-del"; q.setAttribute("role", "alertdialog");
+      q.innerHTML = `<p><b>Delete this meeting for good?</b> “<span dir="auto">${esc(m.topic || "Meeting")}</span>”, ${esc(day(m.t))}.<br>Its text, answers, summary${m.sound ? ", kept sound" : ""}, backup and the files exported next to it are deleted from this computer. This cannot be undone.${m.recording ? " The recording you transcribed is not touched." : ""} Copies you saved in other places stay.</p>
+        <button class="btn sm danger" data-yes>Delete it</button> <button class="btn sm ghost" data-no>Keep it</button>`;
+      row.after(q);
+      q.querySelector("[data-no]").onclick = () => { q.remove(); del.focus(); };
+      q.querySelector("[data-yes]").onclick = async ev => {
+        ev.target.disabled = true;
+        if(m.shown) dropNotes();                           // (notes waiting to be saved belong to a meeting that is going away)
+        const r = await api("delete_meeting", {file: m.file});
+        toast(r.ok ? "ok" : "error", r.ok ? "The meeting is deleted." : r.error || "It could not be deleted.");
+        if(TM.kind === "search"){ await reload(); $("#srQ").focus(); }
+      };
+      q.onkeydown = ev => { if(ev.key === "Escape"){ ev.preventDefault(); ev.stopPropagation(); q.remove(); del.focus(); } };
+      q.querySelector("[data-no]").focus();
+    };
+  });
+}
+async function openMeeting(file){
+  if(S.running || S.stopping) return toast("info", "Stop the meeting first. Then you can open an earlier one.");
+  if(notesTimer){ clearTimeout(notesTimer); await saveNotes(); }
+  const r = await api("open_meeting", {file});
+  if(!r.ok) return toast("warn", r.error || "It could not be opened.");
+  closeTool(); if(document.body.classList.contains("focus")) setFocus(false);
+  feed.scrollTop = 0;                                       // (read from its beginning; the bar above it says which one it is)
+}
+
+/* decisions and tasks */
+function openTasks(make){
+  if(!featOn("after")) return toast("info", FEATS.find(f => f[0] === "after")[1] + " is turned off. Turn it on in Setup › More › Features.");
+  openTool("tasks", "Decisions and tasks", "check");
+  if(!S.tasks) S.tasks = [];
+  if(S.tkState === "working") return showTasks();
+  if(make || !S.tasks.length && (S.tkState !== "done" || S.entries.size - (S.tkLines || 0) >= 5)) return makeTasks();
+  showTasks();
+}
+async function makeTasks(){
+  S.tkState = "working"; S.tkNote = "Reading the meeting…"; showTasks();
+  const file = S.sessionFile, r = await api("tasks", {action: "make", session_file: file});
+  if(!r.ok && file === S.sessionFile){ S.tkState = "error"; S.tkNote = r.error || "Could not start."; showTasks(); }
+}
+function onTasks(m){
+  if(m.session_file && m.session_file !== S.sessionFile) return;
+  S.tkState = m.state; S.tkNote = m.note || "";
+  if(m.items) S.tasks = m.items;
+  if(m.state === "done" && !m.changed){ S.tkLines = S.entries.size; S.tkFile = S.sessionFile; }
+  if(TM.kind === "tasks") showTasks();
+}
+function showTasks(){
+  if(TM.kind !== "tasks") return;
+  const busy = S.tkState === "working", rows = S.tasks || [], more = S.entries.size - (S.tkLines ?? S.entries.size);
+  const at = document.activeElement, atRow = at && at.closest && at.closest("#toolBody .tk-row"), atSel = !atRow ? "" : at.matches("input") ? "input" : at.matches("[data-rm]") ? "[data-rm]" : "[data-go]";
+  const atId = atRow && atRow.dataset.id, atNo = atRow ? [...document.querySelectorAll("#toolBody .tk-row")].indexOf(atRow) : -1;
+  const one = x => `<div class="tk-row${x.done ? " done" : ""}" data-id="${x.id}">${x.kind === "task" ? `<input type="checkbox"${x.done ? " checked" : ""} aria-label="Done">` : `<span>${icon("check")}</span>`}
+    <div class="tk-body"><div class="tk-what" dir="auto">${esc(x.what)}</div>
+      ${x.kind === "task" || x.owner || x.due ? `<div class="tk-meta">Who: <b dir="auto">${esc(x.owner || "not said")}</b> · By: <b dir="auto">${esc(x.due || "not said")}</b></div>` : ""}
+      ${x.quote ? `<div class="tk-quote" dir="auto">“${esc(x.quote)}” — ${esc(x.who)}, <button class="linkbtn" data-go title="Show it in the transcript">${clock(x.t)}</button></div>` : ""}</div>
+    <button class="btn icon ghost" data-rm title="Remove from the list" aria-label="Remove from the list">${icon("x")}</button></div>`;
+  const part = (k, t) => { const r = rows.filter(x => x.kind === k); return r.length ? `<div class="tk-h">${t} (${r.length})</div>` + r.map(one).join("") : ""; };
+  $("#toolBody").innerHTML = rows.length ? part("task", "Tasks") + part("decision", "Decisions")
+    : !busy && S.tkState !== "error" ? `<p class="help">No decision and no task was found in this meeting.</p>` : "";
+  $("#toolNote").innerHTML = busy ? `<span class="spinner"></span>${esc(S.tkNote || "Working…")}` : S.tkState === "error" ? `${icon("alert")}${esc(S.tkNote || "It failed.")}`
+    : S.tkNote ? `${icon("alert")}${esc(S.tkNote)}` : rows.length && more >= 3 ? `${icon("alert")}${more} lines were said after this list was made. Make the list again to include them.` : rows.length ? (S.readonly ? "This file is only read: the list is not kept." : `${icon("check")}In the meeting file and its exports. The AI can miss or misread something: check the sentence under each one.`) : "";
+  toolActions([{icon: "refresh", text: rows.length ? "Make the list again" : "Look again", disabled: busy, run: makeTasks},
+               {icon: "copy", text: "Copy", disabled: !rows.length, run: () => copyText(rows.map(x => `${x.kind === "task" ? (x.done ? "[x] " : "[ ] ") : "Decision: "}${x.what}${x.owner ? " — " + x.owner : ""}${x.due ? " — " + x.due : ""}`).join("\n"), "The list was copied.")}]);
+  $$("#toolBody .tk-row").forEach(el => {
+    const id = +el.dataset.id, x = rows.find(r => r.id === id), cb = el.querySelector("input"), go = el.querySelector("[data-go]");
+    const file = S.sessionFile;
+    const act = async (action, done) => {
+      if(action === "remove"){ if(S.tkWait) return; S.tkWait = true; }      // (a double click never reaches the next row)
+      const r = await api("tasks", {action, id, done, session_file: file}); if(action === "remove") setTimeout(() => S.tkWait = false, 350);
+      if(!r.ok){ toast("warn", r.error || "It failed."); showTasks(); }
+      else if(action === "remove") toast("ok", `Removed: ${x.what.slice(0, 60)}`, {text: "Undo", run: async () => { const u = await api("tasks", {action: "restore", item: x, session_file: file}); if(!u.ok) toast("warn", u.error || "It failed."); }}, 9000);
+    };
+    if(cb){ cb.disabled = busy; cb.onchange = () => act("done", cb.checked); }
+    const rm = el.querySelector("[data-rm]"); rm.disabled = busy; rm.onclick = () => act("remove");
+    if(go) go.onclick = () => {
+      let best = null; S.entries.forEach(e => { if(e && typeof e.t0 === "number" && (!best || Math.abs(e.t0 - x.t) < Math.abs(best.t0 - x.t))) best = e; });
+      if(best){ closeTool(); findOnLeft(best.id); }
+    };
+  });
+  if(atRow){                                                 // the keyboard stays where it was
+    const all = [...document.querySelectorAll("#toolBody .tk-row")], row = all.find(r => r.dataset.id === atId) || all[Math.min(atNo, all.length - 1)];
+    const el = row && row.querySelector(atSel); if(el) el.focus(); else $("#toolModal button").focus();
+  }
+}
+
+/* one set of settings per job */
+let profBusy = false;
+async function profileDo(action, name, to){
+  if(profBusy) return false;
+  profBusy = true;
+  try{
+    if(S.running || S.stopping){ toast("info", "Stop the meeting first. Then you can change the job."); renderProfiles(true); return false; }
+    if(!await settingsReady()){ toast("warn", "The last change in Setup could not be saved yet. Try again."); return false; }
+    const r = await api("profile", {action, name, to});
+    if(!r.ok){ toast("warn", r.error || "It could not be changed."); return false; }
+    S.cfg = r.config; S.jpText = ""; if(document.activeElement && document.activeElement.dataset && document.activeElement.dataset.key) document.activeElement.blur();
+    applyConfig(); fillDrawer(true); renderEmpty(); renderAnswerIfIdle();
+    if(r.warn) toast("warn", r.warn);
+    else if(action !== "rename") toast("ok", action === "delete" ? "The job was deleted." : `Now in use: ${r.profile}.`);
+    return true;
+  }finally{
+    const at = document.activeElement, back = at && (at.id === "emptyProf" || at.id === "profSel") ? at.id : "";
+    profBusy = false; renderProfiles(true); renderEmpty();      // (a refused change shows the job really in use again)
+    if(back && $("#" + back)) $("#" + back).focus();
+  }
+}
+function renderProfiles(force){
+  const c = S.cfg, sel = $("#profSel"); if(!c || !sel || (!force && document.activeElement === sel)) return;
+  const ps = c.profiles || [];
+  sel.innerHTML = ps.length ? ps.map(p => `<option value="${esc(p.name)}"${p.name === c.profile ? " selected" : ""}>${esc(p.name)}</option>`).join("") : `<option value="">General</option>`;
+  if($("#profEdit").dataset.job !== (c.profile || "")) $("#profEdit").hidden = true;      // (a name typed for the job before)
+  const run = !!(S.running || S.stopping); ["#profNew", "#profRen", "#profDel"].forEach(q => $(q).disabled = run); if(run) $("#profEdit").hidden = true;
+  sel.disabled = run || ps.length < 2; $("#profRen").hidden = !ps.length; $("#profDel").hidden = ps.length < 2;
+  $("#profHelp").textContent = run ? "Stop the meeting to change the job." : ps.length > 1 ? "Topic, job advert, About you, answer style, technical words, languages and type of meeting belong to the job chosen here. What you change below is kept in it."
+    : "Several jobs or kinds of meetings? Make one entry for each, and change between them with one choice.";
+}
+{
+  let mode = "";
+  const sel = $("#profSel"), box = $("#profEdit"), inp = $("#profName");
+  const open = m => { mode = m; box.hidden = false; box.dataset.job = S.cfg.profile || ""; inp.value = m === "rename" ? S.cfg.profile : ""; inp.placeholder = "Name of the job, for example Oracle DBA — Siemens"; $("#profOk").textContent = m === "rename" ? "Rename" : "Create";
+    if(m === "new") $("#profHelp").textContent = "The new job starts with your About you, style and languages; topic, job advert and technical words start empty."; inp.focus(); inp.select(); };
+  const close = () => { box.hidden = true; renderProfiles(true); $(mode === "rename" ? "#profRen" : "#profNew").focus(); };
+  const ok = async () => { const n = inp.value.trim(); if(!n) return inp.focus();
+    if(await (mode === "new" ? profileDo("new", n) : profileDo("rename", S.cfg.profile, n))){ close(); if(mode === "new") $("#fContext").focus(); } };
+  sel.onchange = () => profileDo("use", sel.value);
+  $("#profNew").onclick = () => open("new"); $("#profRen").onclick = () => open("rename"); $("#profNo").onclick = close; $("#profOk").onclick = ok;
+  inp.onkeydown = ev => { if(ev.key === "Enter" && !ev.isComposing){ ev.preventDefault(); ok(); } };
+  box.onkeydown = ev => { if(ev.key === "Escape"){ ev.preventDefault(); ev.stopPropagation(); close(); } };
+  $("#profDel").onclick = () => { if(confirm(`Delete “${S.cfg.profile}”?\n\nIts topic, job advert, About you and technical words are deleted. Your saved meetings stay.`)) profileDo("delete", S.cfg.profile); };
+}
+
+/* everything on this computer */
+function renderLocalOnly(){
+  const c = S.cfg, el = $("#loOn"); if(!c || !el) return;
+  el.checked = !!c.local_only; if(c.local_only) $("#loMiss").hidden = true;
+}
+$("#loOn").onchange = async () => {
+  const el = $("#loOn"), on = el.checked; el.disabled = true; $("#loMiss").hidden = true;
+  await settingsReady();
+  const r = await api("local_only", {on});
+  el.disabled = false;
+  if(!r.ok){
+    el.checked = !on;
+    const need = {stt: `a <b>speech-to-text model</b> <button class="linkbtn" data-to="localCard">Choose one</button>`, llm: `a <b>local AI model</b> for translation and answers <button class="linkbtn" data-to="llmStatus">Choose one</button>`,
+      screen: `Screen mode needs an online service that reads pictures. Choose another mode at the top first`};
+    $("#loMiss").innerHTML = icon("alert") + `<span>${(r.missing || []).length ? "Still needed: " + r.missing.map(k => need[k]).join(", and ") + ". (Or turn off the parts you do not use in Setup › More › Features.)" : esc(r.error || "It could not be changed.")}</span>`;
+    $("#loMiss").hidden = false;
+    $$("#loMiss [data-to]").forEach(b => b.onclick = () => { const t = $("#" + b.dataset.to), d = t.closest("details"); for(let x = d; x; x = x.parentElement.closest("details")) x.open = true; t.scrollIntoView({block: "center"}); });
+    return;
+  }
+  S.cfg = r.config; applyConfig(); fillDrawer(true); renderGroq(); renderOverview(); renderFooter();
+  toast(r.warn ? "warn" : "ok", r.warn || (on ? "On: nothing is sent to the internet any more." : "Off: your services are used again as before."));
+};
+
+/* a newer version */
+function renderUpdate(){
+  const b = $("#sbUpdate"), u = S.update; let seen = ""; try{ seen = localStorage.getItem("ma_update_seen") || ""; }catch{}
+  b.hidden = OVERLAY || !u || seen === u.version; if(u) b.textContent = `New version ${u.version}`;
+}
+function openUpdate(){
+  const u = S.update; if(!u) return;
+  openTool("update", `Version ${u.version} is available`, "down");
+  $("#toolBody").innerHTML = `<p>You have ${esc($("#sbVer").textContent)}. Your settings and meetings stay when you install the new one over it.</p>${u.notes ? `<div dir="auto">${mdLite(u.notes)}</div>` : ""}`;
+  $("#toolNote").innerHTML = "Nothing is installed by itself.";
+  toolActions([{icon: "globe", text: "Open the download page", primary: true, run: () => window.open(u.url, "_blank", "noopener")},
+               {icon: "x", text: "Do not show this version again", run: () => { try{ localStorage.setItem("ma_update_seen", u.version); }catch{} renderUpdate(); closeTool(); }}]);
+}
+$("#sbUpdate").onclick = openUpdate;
+$("#updNow").onclick = async () => {
+  const b = $("#updNow"); b.disabled = true; $("#updRes").textContent = "Asking GitHub…";
+  const r = await api("check_update"); b.disabled = false;
+  $("#updRes").textContent = !r.ok ? r.error : r.update ? "" : `You have the newest version (${r.version}).`;
+  if(r.ok && r.update){ S.update = r.update; try{ localStorage.removeItem("ma_update_seen"); }catch{} renderUpdate(); openUpdate(); }
+};
+
 
 /* export */
 function openExport(){

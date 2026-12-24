@@ -1,4 +1,4 @@
-# Meeting Assistant — User Guide (version 6.45)
+# Meeting Assistant — User Guide (version 6.46)
 
 What was new in each version is in [CHANGELOG.md](CHANGELOG.md); longer notes on older versions are in [Guide-history-EN.md](Guide-history-EN.md).
 
@@ -66,6 +66,8 @@ Before:
 3. **Tools › Prepare for the job:** likely questions and a checklist.
 4. **Tools › Practice interview:** questions one by one; your answer is graded.
 
+**Several jobs?** Setup › Meeting › Job or occasion › **New…** makes one entry for each. Topic, advert, About you, style, technical words and languages then change together, also on the start page.
+
 During: read the first sentence, then speak in your own words. **Tools › Help me say** turns a rough idea into a sentence.
 
 Some companies forbid such help in an interview and may treat it as cheating. Check the rules first.
@@ -95,7 +97,8 @@ The **Overlay** (Ctrl+Alt+O) is a see-through window over your call with the las
 - **Tools › Full notes:** your notes, completed from the transcript.
 - **Tools › Export:** Word, PDF, subtitles or text.
 - **Continue last** (Shift+F9) goes on in the same file.
-- **Tools › Search past meetings** finds what was said before.
+- **Tools › Decisions and tasks:** who does what, by when, and the sentence it comes from. Check that sentence: the AI can misread something. Tick what is done.
+- **Tools › Past meetings:** every saved meeting. Click one to open it again (read, summary, tasks, export), or search in all of them. The bin deletes one meeting completely, with its sound and exports; this cannot be undone. Copies you saved elsewhere stay.
 
 The files are in the `meetings` folder: press **Open folder** at the bottom right.
 
@@ -144,7 +147,9 @@ Then choose what it does: **Live text only**, or **All speech to text** (the sou
 - **Pictures** of the screen go to the service chosen for reading the screen, only when you ask for it.
 - **Keys, settings and meetings** stay on this computer.
 
-To keep everything here: a local model for all speech to text, a Local AI model for translation and answers, **Use Groq as a backup** off, and no screen reading.
+- **New version:** once a day the program asks GitHub for the newest version number. Nothing about you is sent. Turn it off in Setup › More.
+
+**To keep everything here:** turn on **Setup › Services › Everything on this computer**. It needs a local speech-to-text model and, for translation and answers, a Local AI model (section 10); the program says which one is missing. While it is on, the program refuses every connection to the internet, so reading the screen, links and downloads do not work. Turning it off brings your services back.
 
 ## 12. If something goes wrong
 
