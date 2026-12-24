@@ -69,7 +69,7 @@ try:
 except Exception:  # missing or libsndfile problem -> plain WAV upload
     sf = None
 
-VERSION = "6.47"
+VERSION = "6.48"
 FROZEN = bool(getattr(sys, "frozen", False))          # running as MeetingAssistant.exe
 # files that ship with the program (read-only) ...
 RES_DIR = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
@@ -279,6 +279,7 @@ DEFAULTS = {
     "screen_delay": "3",         # seconds between pressing 'Read my screen' and the picture being taken
     "screen_area_mode": "screen",  # what is read: screen (monitor of the window in front) | window | area | same (6.36)
     "screen_area": "",           # the area drawn last time, "x,y,w,h" in real pixels (for "same")
+    "export_skip": "",           # parts left out of an exported file (names from EXPORT_PARTS, with commas); "" = everything
     "search_days": "90",         # past meetings searched: 7 / 30 / 90 / 180 / 365 days, or 0 = all
     # added in 6.46
     "profiles": [],              # one set of settings per job: [{"name", "values": {the PROFILE_KEYS}}] (see api_profile)
@@ -765,10 +766,44 @@ def log_flush():
     _write_log_lines(False)
 
 
+# (6.48) What to do about a problem: (pattern in the log line, advice, the page of Setup that helps). First match wins.
+FILE_FIX = "A file could not be written or read. Free some space on the disk, and check that no other program keeps the file open."
+PROBLEM_FIXES = (
+    (r"no space left|disk (is )?full|errno 28|save failed|could not be saved|config could not be read|damaged", FILE_FIX, "log"),
+    (r"Everything on this computer", "“Everything on this computer” is on, so no online service is used. Choose a local model, or turn it off.", "connection"),
+    (r"rejected the API key|invalid[_ ]api[_ ]key|incorrect api key|\b401\b", "The service does not accept the key. Copy the whole key again from the service's own page and paste it.", "connection"),
+    (r"no credit left|insufficient[_ ](quota|balance)|\b402\b", "The account at this service has no credit. Add credit there, or choose another service.", "connection"),
+    (r"\b429\b|rate.?limit|limit reached|too many requests|resource.?exhausted", "The free limit of the service is used up for now. Wait a little, or choose another service or model.", "connection"),
+    (r"\b403\b|not available in your (country|region)|unsupported.?country", "The service refuses this place or this account. Turn on your VPN or proxy, or choose another service.", "connection"),
+    (r"proxy", "The proxy does not work. Check that your VPN program is running, then press Test proxy.", "connection"),
+    (r"\b404\b|model.{0,40}(not (found|exist)|decommissioned|deprecated)|no such model", "This model is not offered any more. Choose another model.", "connection"),
+    (r"local (ai )?(model|engine)|whisper\.cpp|llama", "The model on this computer did not start. Choose a smaller model, or download it again.", "connection"),
+    (r"connection is too slow", "The internet connection is too slow for live speech to text. Try a faster VPN server, or choose a model on this computer.", "connection"),
+    (r"microphone|speaker|audio|sound|recorder|loopback|device", "The sound device did not work. Check that it is connected, choose it again, then press Check audio devices.", "audio"),
+    (r"permission denied|access is denied", FILE_FIX, "log"),
+    (r"is used by another program|types a letter on your keyboard", "Another program uses this key. Choose another key.", "keys"),
+    (r"timed? ?out|timeout|connect|network|unreachable|getaddrinfo|reset by peer|ssl|\b5\d\d\b|too slow", "The internet connection or the service did not answer. Check the internet and your VPN, then try again.", "connection"),
+)
+PROBLEM_FIXES = tuple((re.compile(p, re.I), text, tab) for p, text, tab in PROBLEM_FIXES)
+PROBLEM_ELSE = "Try once more. If it happens again, press Copy log and send the text for help."
+PROBLEM_LINE = re.compile(r"^(translate|answer|explain|summary|tasks|feedback|full notes|stt worker|shutdown|UI) error:|^save failed:")
+
+
+def problem_fix(text, level="error"):
+    """None when a log line is no problem the user can do something about, else {"text": advice, "open": page of Setup}."""
+    known = next(({"text": t, "open": tab} for p, t, tab in PROBLEM_FIXES if p.search(text)), None)
+    if level == "error" or PROBLEM_LINE.search(text):
+        return known or {"text": PROBLEM_ELSE, "open": "log"}
+    return known if level == "warn" and known and re.search(r"fail|error|could not|used by another", text, re.I) else None
+
+
 def log(*parts, level="info"):
     text = " ".join(str(p) for p in parts).rstrip()
     now = datetime.datetime.now()
     entry = {"t": now.strftime("%H:%M:%S"), "level": level, "text": text}
+    fix = problem_fix(text[:600], level) if level != "debug" else None
+    if fix:
+        entry["fix"] = fix
     with _log_lock:
         LOG_LINES.append(entry)
         if MAKE_SHORTCUT:
@@ -1157,12 +1192,23 @@ def sanitize(cfg):
         out["hotkeys"] = "ctrl_alt"
     a = parse_area(out["screen_area"])
     out["screen_area"] = area_text(a) if a else ""
+    out["export_skip"] = ",".join(clean_skip(out["export_skip"]))
     out["config_version"] = CONFIG_VERSION
     out["api_key"] = clean_key(out["api_key"])
     f = cfg.get("features") if isinstance(cfg.get("features"), dict) else {}
     out["features"] = {k: bool(f[k]) if not isinstance(f[k], str) else f[k].strip().lower() in ("1", "true", "yes", "on")
                        for k in FEATURES if k in f}          # only the known parts; anything else is dropped
     return out
+
+
+EXPORT_PARTS = ("translation", "answers", "marks", "summary", "my_notes", "coach", "screens", "about")   # (6.48)
+
+
+def clean_skip(v):
+    """The parts left out of an export, from "a,b" or a list: only known names, each once, always in the same order."""
+    v = v.split(",") if isinstance(v, str) else v if isinstance(v, (list, tuple)) else []
+    names = {x.strip() for x in v if isinstance(x, str)}
+    return [k for k in EXPORT_PARTS if k in names]
 
 
 def clean_profiles(v):
@@ -11636,13 +11682,7 @@ class Engine:
             self._publish(eid, ans_state="thinking", forced=force,
                           question=(question if question and question != e["text"] else ""))
         hist = self.session.history(e["t0"], ANSWER_HISTORY if force else 6, exclude=eid)
-        system = ANSWER_SYSTEM.format(
-            context=(c["context"] or "(not given)") + job_note(c) + glossary_note(c),
-            style=(c["answer_style"] or DEFAULT_STYLE) + ((" " + mode_text(c, "answer")) if mode_text(c, "answer") else ""),
-            about=about_text(c) or "(not given)",
-            first_rule=RULE_FORCE if sure else RULE_DECIDE,
-            answer_lang=answer_lang_rule(c),
-            fa_rule=meaning_rule(c, e.get("lang")))
+        system = self.answer_rules(c, sure, e.get("lang"))
         convo = "\n".join(f"{s}: {t}" for s, t in hist) or "(start of meeting)"
         earlier = self.session.answered_before(e["t0"], ANSWERED_EARLIER if force else 6, exclude=eid)
         done = "\n".join(f"- Q: {short(q, 220)}\n  A: {short(a, 320)}" for q, a in earlier)
@@ -12134,6 +12174,29 @@ class Engine:
     SAY_TONES = {"natural": "natural and conversational", "formal": "polite and formal",
                  "short": "as short as possible (one or two sentences)", "friendly": "warm and friendly",
                  "confident": "confident and direct"}
+
+    def sample_answer(self, question, style):
+        """(6.48) The answer to a sample question exactly as a meeting would ask for it, in the style given."""
+        c = dict(self.cfg, answer_style=style)
+        out = self.run_chat(self.chat_targets("ans"), [
+            {"role": "system", "content": self.answer_rules(c, True, None)},
+            {"role": "user", "content": f"Conversation so far (oldest first):\n(start of meeting)\n\n"
+                                        f"NEW line from {c['them_label']}: {question}"}], 1200, 0.4, lambda t: None)
+        ans, fa = split_answer(out)
+        if not ans:
+            raise APIError("No answer was given. Try again, or choose another model in Setup › Services.")
+        return {"answer": ans, "answer_fa": fa}
+
+    def answer_rules(self, c, sure, lang):
+        """The fixed part of every request for an answer."""
+        extra = mode_text(c, "answer")
+        return ANSWER_SYSTEM.format(
+            context=(c["context"] or "(not given)") + job_note(c) + glossary_note(c),
+            style=(c["answer_style"] or DEFAULT_STYLE) + ((" " + extra) if extra else ""),
+            about=about_text(c) or "(not given)",
+            first_rule=RULE_FORCE if sure else RULE_DECIDE,
+            answer_lang=answer_lang_rule(c),
+            fa_rule=meaning_rule(c, lang))
 
     def say(self, text, lang="", tone="natural"):
         """'Help me say': the user's rough idea (in any language) becomes what to say out loud."""
@@ -13528,8 +13591,69 @@ def _md_paragraphs(text):
     return out
 
 
-def export_bytes(session, fmt):
-    """The meeting as a Word file (docx), subtitles (srt), plain text (txt) or data (json)."""
+class ExportView:
+    """(6.48) A finished picture of a meeting for one exported file, without the parts the user leaves out. The meeting
+    itself is never changed: the lines are copies."""
+    ROW = {"translation": {"translation": ""},
+           "answers": {"answer": "", "answer_fa": "", "explain": "", "explain_q": "", "question": ""},
+           "marks": {"marked": False},
+           "coach": {"qhint": "", "qtype": "", "qmin": None, "qmax": None}}
+
+    def __init__(self, session, skip=()):
+        self.skip = set(clean_skip(skip))
+        self.session, self.label, self.started = session, session.label, session.started
+        self.recording = bool(getattr(session, "recording", False))
+        self.rows = [self._row(r) for r in session.ordered()]
+        part = lambda name, key, empty: empty if name in self.skip else getattr(session, key, None) or empty
+        self.summary, self.notes_full = part("summary", "summary", ""), part("summary", "notes_full", "")
+        self.tasks = part("summary", "tasks", [])
+        self.my_notes, self.feedback = part("my_notes", "my_notes", ""), part("coach", "feedback", "")
+        self.screens = part("screens", "screens", [])
+
+    def _row(self, r):
+        r = dict(r)
+        for part in self.skip & set(self.ROW):
+            r.update({k: v for k, v in self.ROW[part].items() if k in r})
+        return r
+
+    def ordered(self):
+        return self.rows
+
+    def val(self, k):
+        return "" if k == "context" and "about" in self.skip else self.session.val(k)
+
+    def state(self):
+        """The data file: a part that is left out has no key at all."""
+        d = self.session.state()
+        d["entries"] = [self._row(r) for r in d["entries"]]
+        for part, keys in (("summary", ("summary", "tasks", "notes_full")), ("my_notes", ("my_notes",)),
+                           ("coach", ("feedback", "coach_notes", "scores")), ("screens", ("screens",)),
+                           ("about", ("context", "answer_style", "glossary", "job_ad", "profile", "path"))):
+            if part in self.skip:
+                for k in keys:
+                    d.pop(k, None)
+        return d
+
+
+PREVIEW_CHARS = 60000
+
+
+def paras_text(paras):
+    """The paragraphs of the Word file as plain text (the preview)."""
+    out = []
+    for kind, text, opt in paras:
+        lead = (opt or {}).get("lead")
+        if kind in ("h", "title"):
+            out += ["", f"== {text} =="] if kind == "h" else [text]
+        else:
+            out.append((f"{lead} " if lead else "• " if kind == "li" else "") + str(text))
+    return "\n".join(out).strip()
+
+
+def export_bytes(session, fmt, skip=(), preview=False):
+    """The meeting as a Word file (docx), subtitles (srt), plain text (txt) or data (json). skip: parts left out.
+    preview: the text to look at (for Word: its words, without the look)."""
+    session = ExportView(session, skip)
     rows = [r for r in session.ordered() if r["text"].strip()]
     stamp = lambda t: datetime.datetime.fromtimestamp(t).strftime("%H:%M:%S")
     if fmt == "json":
@@ -13603,7 +13727,7 @@ def export_bytes(session, fmt):
     for sc in session.screens:
         paras.append(("h", f"Screen / صفحه {stamp(sc['t'])}", None))
         paras += _md_paragraphs(sc["text"])
-    return docx_bytes(paras)
+    return paras_text(paras).encode("utf-8") if preview else docx_bytes(paras)
 
 
 class App:
@@ -14880,6 +15004,23 @@ class App:
         self.overlay.keys_paused = time.time() + 30 if on else 0
         return {"ok": True}
 
+    def api_keys_try(self, on=True):
+        """(6.48) Trying the keys without a meeting: for 30 s (the page asks again while it is open) the program takes all
+        its keys from any program, and a press only says what it would do. Ends by itself when a meeting starts."""
+        if on and (self.running or self.stopping):
+            return {"ok": False, "error": "A meeting is running, so the keys are in use. Try them when it has ended."}
+        ov = self.overlay
+        fresh = time.time() >= ov.keys_try
+        ov.keys_try = time.time() + 30 if on else 0
+        if not on:
+            return {"ok": True, "on": False}
+        glob = sys.platform == "win32" and self.cfg.get("hotkeys") != "off"
+        want = ov.wanted_keys() if glob else {}
+        if fresh and glob:
+            time.sleep(0.4)                              # (the key thread looks every 0.04 s: it has them by now)
+        held = {a for a, _k in list(getattr(ov, "keys_held", {}).values())}
+        return {"ok": True, "on": True, "global": glob, "taken": sorted(a for a in want if a not in held)}
+
     SCREEN_WHAT = ("screen", "window", "area", "same")
 
     def screen_notice(self, told="", from_key=False):
@@ -15145,6 +15286,23 @@ class App:
             return {"ok": False, "error": str(e)}
         except APIError as e:
             return {"ok": False, "error": short(e, 200)}
+
+    SAMPLE_QUESTION = "Could you tell me about a difficult problem you solved recently?"
+
+    def api_style_sample(self, style="", question=""):
+        """(6.48) One real answer to a sample question in the style written in the box (saved or not), without a meeting.
+        No line of a meeting is sent and nothing is kept: only this question, the style, and what the user wrote
+        about the meeting and themselves (as with every answer)."""
+        off = feature_off(self.cfg, "answers")
+        if off:
+            return off
+        q = " ".join(str(question or "").split())[:300] or self.SAMPLE_QUESTION
+        t = time.time()
+        try:
+            out = self.tool_engine().sample_answer(q, str(style or "").strip()[:4000])
+        except APIError as e:
+            return {"ok": False, "error": short(e, 200)}
+        return {"ok": True, "question": q, "seconds": round(time.time() - t, 1), **out}
 
     # ---- 6.19: say it in my language, marks, speaker names, my notes, glossary from the advert ----
     def api_say_mode(self, on=None):
@@ -15978,7 +16136,7 @@ class App:
                 out["answer_error"] = short(e, 200)
         return out
 
-    def api_export(self, format="docx"):
+    def api_export(self, format="docx", skip=None, preview=False):
         s = self.session or self.last_session or self.resumable
         if not s:
             return {"ok": False, "error": "There is no meeting to export yet."}
@@ -15988,8 +16146,16 @@ class App:
         fmt = str(format or "docx").lower()
         if fmt not in ("docx", "srt", "vtt", "json", "txt"):
             return {"ok": False, "error": "Unknown format."}
+        skip = clean_skip(self.cfg["export_skip"] if skip is None else skip)
+        if preview:                                    # (6.48) only looked at: no file is written
+            try:
+                text = export_bytes(s, fmt, skip, preview=True).decode("utf-8", "replace")
+            except Exception as e:
+                log("export preview failed:", traceback.format_exc(), level="warn")
+                return {"ok": False, "error": "The preview could not be built: " + short(e, 120)}
+            return {"ok": True, "text": text[:PREVIEW_CHARS], "cut": len(text) > PREVIEW_CHARS}
         try:
-            data = export_bytes(s, fmt)
+            data = export_bytes(s, fmt, skip)
         except Exception as e:
             log("export failed:", traceback.format_exc(), level="warn")
             return {"ok": False, "error": "The file could not be built: " + short(e, 120)}
@@ -19322,12 +19488,21 @@ class Overlay:
                "g_down": "down", "g_more": "more", "g_less": "less"}      # (g_move belongs to the overlay window itself)
     KEY_REPEAT = ("g_prev", "g_next", "g_up", "g_down")                # held down: they repeat
 
+    keys_try = 0
+
+    def trying(self):
+        """(6.48) The user tries the keys in Setup: a press only says what it would do. Never while a meeting runs."""
+        return time.time() < self.keys_try and not (self.app.running or self.app.stopping)
+
     def wanted_keys(self):
         """{action: key} that should be held from any program right now (Setup › More › Keys, the parts that are on, the
         meeting, the see-through window). None while the page is taking a new key (so it can be pressed there)."""
         c = self.app.cfg
         if c.get("hotkeys") == "off" or time.time() < getattr(self, "keys_paused", 0):
             return {}
+        if self.trying():
+            return {a: k for a in self.KEY_CMD for k in [(c.get("keys") or {}).get(a)]
+                    if k and (not KEY_INFO[a]["part"] or feat(c, KEY_INFO[a]["part"]))}
         out = {}
         for a in self.KEY_CMD:
             info, combo = KEY_INFO[a], (c.get("keys") or {}).get(a)
@@ -19400,6 +19575,9 @@ class Overlay:
             while u.PeekMessageW(ctypes.byref(msg), None, 0x312, 0x312, 1):      # WM_HOTKEY
                 a = held.get(msg.wParam, (None,))[0]
                 cmd = self.KEY_CMD.get(a)
+                if a and self.trying():
+                    self.app.hub.publish("key_tried", action=a)
+                    continue
                 if cmd == "mark":
                     threading.Thread(target=self._hotkey_call, args=(self.app.api_mark,), daemon=True).start()
                 elif cmd == "say":

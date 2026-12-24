@@ -1,4 +1,4 @@
-# Meeting Assistant — User Guide (version 6.47)
+# Meeting Assistant — User Guide (version 6.48)
 
 What was new in each version is in [CHANGELOG.md](CHANGELOG.md); longer notes on older versions are in [Guide-history-EN.md](Guide-history-EN.md).
 
@@ -65,8 +65,9 @@ Before:
 
 1. **Setup › Me & answers › About you:** your background, or a CV file (Word, PDF, text). Answers use only these facts. What is missing appears as [years] or [your name].
 2. **Setup › Meeting:** the topic in the first line, the company below it, and the **job advert**.
-3. **Tools › Prepare for the job:** likely questions and a checklist.
-4. **Tools › Practice interview:** questions one by one; your answer is graded.
+3. **Setup › Me & answers › Try this style** writes one real answer in the style you chose.
+4. **Tools › Prepare for the job:** likely questions and a checklist.
+5. **Tools › Practice interview:** questions one by one; your answer is graded.
 
 **Several jobs?** Setup › Meeting › Job or occasion › **New…** makes one entry for each. Topic, advert, About you, style, technical words and languages then change together, also on the start page.
 
@@ -97,7 +98,7 @@ The **Overlay** (Ctrl+Alt+O) is a see-through window over your call with the las
 - **Summary:** what was discussed, the questions, key points, decisions and action items, in your language.
 - **How did I do?** a review with tips (at least three lines).
 - **Tools › Full notes:** your notes, completed from the transcript.
-- **Tools › Export:** Word, PDF, subtitles or text.
+- **Tools › Export:** Word, PDF, subtitles or text. Under **What goes into the file** you can leave parts out, for example your own notes or the answers; **Preview** shows the text first.
 - **Continue last** (Shift+F9) goes on in the same file.
 - **Tools › Decisions and tasks:** who does what, by when, and the sentence it comes from. Check that sentence: the AI can misread something. Tick what is done.
 - **Tools › Past meetings:** every saved meeting. Click one to open it again (read, summary, tasks, export), or search in all of them. The bin deletes one meeting completely, with its sound and exports; this cannot be undone. Copies you saved elsewhere stay.
@@ -146,6 +147,7 @@ Then choose what it does: **Live text only**, or **All speech to text** (the sou
 
 - **Sound** goes only to the service you chose for speech to text. With a local model for all speech to text and the Groq backup off, it does not leave the computer.
 - **Text** (what is said, the topic, the job advert, About you or your CV) goes to the service that translates and answers.
+- **Past meetings** stay here, except when you turn on **Also answer my question from what was said**: then your question and up to 12 matching lines go to the service named there.
 - **Pictures** of the screen go to the service chosen for reading the screen, only when you ask for it.
 - **Keys, settings and meetings** stay on this computer.
 
@@ -165,6 +167,7 @@ Then choose what it does: **Live text only**, or **All speech to text** (the sou
 | Every sentence appears twice | Use headphones. |
 | The text is wrong or in another language | Check the language in Setup › Meeting; write names and terms in Advanced › **Technical words**. |
 | The answer is slow | Setup › Me & answers › **Fastest**; look at the connection time at the bottom left (under 300 ms is very good, above 800 is slow). |
+| Any problem | Setup › More › **Log**: the last problem and what to do about it stand at the top. |
 | Something else | Setup › More › Log › **Check audio devices**, then **Copy log**, and send the text. |
 
 If the window does not open, send this file:
@@ -175,7 +178,7 @@ If the window does not open, send this file:
 
 ## 13. All keys
 
-All of them can be changed in **Setup › More › Keys**. Of the keys from any program, Ctrl+Alt+O always works; D and S during a meeting or with the overlay on; J and K during a meeting; A, H, M and T with the overlay on.
+All of them can be changed in **Setup › More › Keys**. **Try the keys** there shows what a key does without doing it, before a meeting. Of the keys from any program, Ctrl+Alt+O always works; D and S during a meeting or with the overlay on; J and K during a meeting; A, H, M and T with the overlay on.
 
 | In the window | | From any program | |
 |---|---|---|---|

@@ -621,9 +621,10 @@ body.capturing #modeSeg,body.capturing #mbLeave{display:none}
 #timer{font-variant-numeric:tabular-nums}
 /* the header never runs off the window: fitHeader() adds these steps one by one until everything fits */
 .topbar.f1 .btn:not(#startBtn) kbd,.topbar.f1 .subtitle{display:none}
-.topbar.f2 .modeseg .hide-sm{display:none} .topbar.f2 .modeseg button{padding:5px 8px}
+.topbar.f2 .modeseg button:not([aria-checked="true"]) .hide-sm{display:none} .topbar.f2 .modeseg button{padding:5px 8px}
 .topbar.f3 #pauseLabel,.topbar.f3 #ovBtn .hide-sm,.topbar.f3 #setupBtn .hide-sm,.topbar.f3 #resumeBtn .hide-sm,.topbar.f3 .meter-label,.topbar.f3 .brand-text{display:none}
 .topbar.f4 #startBtn kbd,.topbar.f4 .meters{display:none} .topbar.f4{gap:6px}
+.topbar .modeseg button[aria-checked="true"] .hide-sm{display:inline}     /* (6.48) the active mode always keeps its name */
 .topbar.f5{padding-inline-start:8px;padding-inline-end:8px} .topbar.f5 .btn{padding-inline-start:8px;padding-inline-end:8px}
 .entry .mark{opacity:.35}
 .entry:hover .mark,.entry .mark.on{opacity:1}
@@ -1072,6 +1073,26 @@ pre.code{direction:ltr;text-align:left;background:var(--surface-3);border-radius
 .export-list{display:flex;flex-direction:column;gap:8px}
 .export-list button{display:flex;align-items:center;gap:12px;text-align:start;padding:11px 14px;border:1px solid var(--border);border-radius:12px;background:var(--surface);font-weight:600;color:var(--text)}
 .export-list button:hover{background:var(--surface-2);border-color:var(--accent)}
+.export-row{display:flex;gap:8px;align-items:stretch}
+.export-row > [data-fmt]{flex:1;min-width:0}
+.export-list button.btn{padding:0 12px;font-weight:500;height:auto;gap:6px}
+#smGo,#keysTry{justify-self:start;align-self:flex-start;width:max-content}
+.xp-parts{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:4px 14px;padding:4px 0}
+.xp-parts label{display:flex;gap:8px;align-items:flex-start;font-size:.88rem;padding:4px 0;cursor:pointer}
+.xp-parts input{margin-top:3px;flex:none}
+.xp-text{white-space:pre-wrap;overflow-wrap:anywhere;max-height:38vh;overflow:auto;margin:8px 0 0;padding:12px 14px;border:1px solid var(--border);border-radius:12px;background:var(--surface-2);font:400 .86rem/1.7 var(--font-tr)}
+.xp-text > div{min-height:1em}
+.sample{border:1px solid var(--border);border-radius:12px;padding:12px 14px;background:var(--surface);display:grid;gap:6px;overflow:hidden}
+.sample .s-q{font-size:.95rem;color:var(--text-2)} .sample .s-tr{font-family:var(--font-tr);color:var(--text-2);margin:0}
+.sample .a-text{max-height:none}
+.lastprob{border:1px solid var(--border);border-inline-start:4px solid var(--danger);border-radius:12px;padding:10px 14px;margin-bottom:10px;display:grid;gap:6px}
+.lastprob[hidden]{display:none}
+.lastprob .lp-text{font-size:.82rem;color:var(--muted);overflow-wrap:anywhere;max-height:5.2em;overflow:auto}
+.lastprob .lp-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.trybox{border:1px dashed var(--accent);border-radius:12px;padding:12px 14px;margin-bottom:12px;display:grid;gap:6px}
+.trybox[hidden]{display:none}
+.trybox .try-out{font-size:1rem;font-weight:600;min-height:1.6em}
+.krow.tried{outline:2px solid var(--accent);outline-offset:2px;border-radius:8px}
 .export-list small{display:block;font-weight:400;color:var(--muted);font-size:.8rem}
 .warn-box{display:flex;gap:10px;padding:11px 13px;border-radius:12px;background:var(--warn-soft);border:1px solid var(--amber-border);color:var(--text);font-size:.88rem;line-height:1.55}
 .warn-box svg{flex:none;color:var(--warn);margin-top:2px}
@@ -1360,6 +1381,11 @@ html[dir=rtl] body{font-family:var(--font-fa)}
         </div>
       </div>
       <div class="field" data-part="answers">
+        <button class="btn sm" id="smGo"><span data-icon="sparkles"></span>Try this style</button>
+        <div class="help" id="smNote"></div>
+        <div id="smOut"></div>
+      </div>
+      <div class="field" data-part="answers">
         <span class="label">Answer speed</span>
         <div class="opt-cards" data-key="answer_mode">
           <button class="opt" data-val="fast"><b><span data-icon="zap"></span>Fastest</b><span>Answer starts almost instantly. Recommended.</span></button>
@@ -1646,6 +1672,16 @@ html[dir=rtl] body{font-family:var(--font-fa)}
         <div class="range-row"><span>A</span><input type="range" id="fSize" min="80" max="170" step="5" data-key="text_size"><span style="font-size:1.3em">A</span></div>
         <div class="help">Shortcuts: <kbd>Ctrl</kbd> <kbd>+</kbd> and <kbd>Ctrl</kbd> <kbd>−</kbd>. The answer has its own size buttons (A− / A+).</div>
       </div>
+      <div class="field">
+        <span class="label">This is how a meeting looks</span>
+        <div class="sample" id="dispSample">
+          <div class="s-q" data-raw dir="ltr" lang="en">How would you explain your last project to a new colleague?</div>
+          <p class="s-tr" data-part="translate" data-raw id="dsTr"></p>
+          <div class="a-label" data-part="answers">Say this</div>
+          <p class="a-text" data-part="answers" data-raw id="dsAns" dir="ltr" lang="en"></p>
+        </div>
+        <div class="input-row" style="margin-top:8px" data-part="answers"><span class="help">Size of the answer</span><button class="btn sm" id="dsLess" dir="ltr" aria-label="Smaller answer">A−</button><button class="btn sm" id="dsMore" dir="ltr" aria-label="Bigger answer">A+</button></div>
+      </div>
         </div>
       </details>
       <details class="more sub" data-sub="overlay">
@@ -1676,6 +1712,8 @@ html[dir=rtl] body{font-family:var(--font-fa)}
         <summary><span class="opt-ic"><span data-icon="zap"></span></span><div class="opt-text"><b>Keys</b><p>Change the shortcut keys, also those that work from any program.</p></div><span class="chev"></span></summary>
         <div class="opt-body">
       <div class="callout"><span data-icon="info"></span><div>Click a key, then press the new keys. <b>Esc</b> keeps the old one, <b>Backspace</b> leaves the action without a key.</div></div>
+      <div class="field"><button class="btn sm" id="keysTry" type="button"><span data-icon="play"></span><span id="keysTryLabel">Try the keys</span></button>
+        <div class="trybox" id="tryBox" hidden style="margin-top:8px"><div class="try-out" id="tryOut" role="status"></div><div class="help" id="tryNote"></div></div></div>
       <div class="field">
         <span class="label">In this window</span>
         <div class="keylist" id="keysWin"></div>
@@ -1701,6 +1739,12 @@ html[dir=rtl] body{font-family:var(--font-fa)}
         <button class="btn sm" id="copyLog"><span data-icon="copy"></span>Copy log</button>
         <button class="btn sm" id="openLog"><span data-icon="text"></span>Open log file</button>
         <button class="btn sm ghost danger-text" id="clearLog" title="Empty the log (the previous one is kept once as app.log.old)"><span data-icon="trash"></span>Clear log</button>
+      </div>
+      <div class="lastprob" id="lastProb" hidden>
+        <div class="lp-row"><b>Last problem</b><span class="help" id="lpTime" data-raw></span></div>
+        <div id="lpFix"></div>
+        <div class="lp-text" id="lpText" dir="ltr" data-raw></div>
+        <div class="lp-row"><button class="btn sm primary" id="lpGo"></button><button class="btn sm ghost" id="lpHide">Hide</button></div>
       </div>
       <div class="seg log-filter" id="logFilter"><button data-val="all" class="on">All</button><button data-val="problems">Problems only</button></div>
       <pre class="logbox" id="logBox" dir="ltr"></pre>
@@ -1993,7 +2037,7 @@ const S = {
 };
 
 // actions that really take long (they run tests or wait for services); everything else answers quickly
-const SLOW_API = {hide_test: 30, glossary_suggest: 120, recording_link: 60, model_news: 90, selfcheck: 90, job_prep: 120, practice_questions: 120, practice_grade: 120, practice_spoken: 60, check_models: 90, test_services: 960, local_test: 360, provider_test: 120, save_provider: 120, credit: 90,
+const SLOW_API = {style_sample: 120, hide_test: 30, glossary_suggest: 120, recording_link: 60, model_news: 90, selfcheck: 90, job_prep: 120, practice_questions: 120, practice_grade: 120, practice_spoken: 60, check_models: 90, test_services: 960, local_test: 360, provider_test: 120, save_provider: 120, credit: 90,
                   audio_check: 90, test_proxy: 60, test_connection: 60, local_delete: 60, stop: 60, start: 60,
                   say: 75, search_meetings: 75, export: 60, about_file: 60};
 async function api(name, body={}){
@@ -2116,7 +2160,8 @@ function handle(m){
     case "gpu_dl": if(S.gpu){ S.gpu.download = m.download; renderGpu(); } if(["done","error","cancelled"].includes(m.download.state)) loadLocal(); return;
     case "download": S.download = m.download; renderDownload(); if(["done","error","cancelled"].includes(m.download.state)){ if(m.download.kind === "llm") loadLlm(); else loadLocal(); } return;
     case "log": return addLog(m.entry, true);
-    case "log_cleared": $("#logBox").innerHTML = ""; $("#logDot").hidden = true; return;
+    case "key_tried": keyTried(m.action); return;
+    case "log_cleared": showProblem(null); $("#logBox").innerHTML = ""; $("#logDot").hidden = true; return;
     case "paused": S.paused = m.paused; renderRunning(); return;
     case "summary": return onSummary(m);
     case "say": return onSay(m);
@@ -2175,7 +2220,7 @@ function onHello(m){
   replayEntries(m.entries);
   if(S.countFile !== S.sessionFile || S.sumLines == null) S.sumLines = S.fbLines = S.entries.size;   // (a reconnect keeps the counts)
   S.countFile = S.sessionFile;
-  $("#logBox").innerHTML = ""; (m.log||[]).forEach(l => addLog(l, false));
+  showProblem(null); $("#logBox").innerHTML = ""; (m.log||[]).forEach(l => addLog(l, false));
   applyConfig(); fillDrawer(true); renderRunning(); renderFooter(); renderAnswer(); renderHide();
   if(S.lastTab === "audio" && $("#drawer").classList.contains("open")) loadDevices();
   if(!S.audioOk) showBanner("error", "The audio library is missing. Install the program again (MeetingAssistant-Setup.exe from the release page).");
@@ -2455,7 +2500,7 @@ function renderKeysPane(){
 function startKeyCap(id){
   const switching = !!S.keyCap;
   if(switching){ S.keyCap = null; renderKeysPane(); }     // (another key: the pause just goes on - no "off" in between)
-  S.keyCap = id;
+  endKeyTry(); S.keyCap = id;
   const r = document.querySelector(`.krow[data-id="${id}"]`); if(!r) return;
   r.querySelector(".kerr").textContent = "";
   const b = r.querySelector(".kbtn"); b.textContent = "Press the keys…"; b.classList.add("cap"); b.focus();
@@ -2467,6 +2512,48 @@ function endKeyCap(){
   if(!S.keyCap) return;
   S.keyCap = null; clearInterval(S.keyCapTimer); api("keys_pause", {on: false}); renderKeysPane();
 }
+/* (6.48) trying the keys without a meeting: a press only says what it would do */
+const keyShow = v => v.split("+").map(p => KEY_SHOW[p] || p).join("+");
+function keyTried(id){
+  const a = (S.cfg.key_actions || []).find(x => x.id === id); if(!a || !S.keyTry) return;
+  $$(".krow.tried").forEach(r => r.classList.remove("tried"));
+  const row = document.querySelector(`.krow[data-id="${id}"]`); if(row) row.classList.add("tried");
+  $("#tryOut").textContent = `${mine(keyShow(S.cfg.keys[id] || ""))} works: ${tx(a.text)}`;
+}
+async function keyTryAsk(){
+  const n = S.keyTry, r = await api("keys_try", {on: true});
+  if(n !== S.keyTry) return;
+  if(!r.ok){ endKeyTry(); return toast("warn", r.error || "It failed."); }
+  const taken = (r.taken || []).map(id => S.cfg.keys[id]).filter(Boolean).map(keyShow);
+  $("#tryNote").textContent = taken.length ? `Another program holds ${mine(taken.join(", "))}, so it does not work from other programs. Choose another key for it below.`
+    : r.global ? "The keys “From any program” can also be tried while another window is in front." : "Only the keys of this window can be tried now.";
+}
+function startKeyTry(){
+  if(S.keyCap) endKeyCap();
+  S.keyTry = (S.keyTrySeq = (S.keyTrySeq || 0) + 1);
+  $("#keysTryLabel").textContent = "Stop trying"; $("#tryBox").hidden = false; $("#tryNote").textContent = "";
+  $("#tryOut").textContent = "Press any of your keys. Nothing is done: only its name appears here.";
+  keyTryAsk(); clearInterval(S.keyTryTimer); S.keyTryTimer = setInterval(() => { if(!S.keyTry) return clearInterval(S.keyTryTimer); if(!subOpen("keys") || !$("#drawer").classList.contains("open") || S.running) endKeyTry(); else if(++S.keyTryN % 20 === 0) keyTryAsk(); }, 1000); S.keyTryN = 0;
+}
+function endKeyTry(){
+  if(!S.keyTry) return;
+  S.keyTry = 0; clearInterval(S.keyTryTimer); api("keys_try", {on: false});
+  $("#keysTryLabel").textContent = "Try the keys"; $("#tryBox").hidden = true; $$(".krow.tried").forEach(r => r.classList.remove("tried"));
+}
+$("#keysTry").onclick = () => S.keyTry ? endKeyTry() : startKeyTry();
+document.addEventListener("keydown", ev => {
+  if(!S.keyTry || S.keyCap) return;
+  if(!subOpen("keys") || !$("#drawer").classList.contains("open") || S.running) return endKeyTry();     // (left: the keys work again at once)
+  if(ev.key === "Escape"){ ev.preventDefault(); ev.stopImmediatePropagation(); return endKeyTry(); }
+  const combo = comboOf(ev), plain = !ev.ctrlKey && !ev.altKey && !/^F\d/.test(ev.key);
+  if(!combo || (plain && ["Tab", "Enter", " ", "ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End"].includes(ev.key))) return;
+  ev.preventDefault(); ev.stopImmediatePropagation(); if(ev.repeat) return;
+  const mineOf = sc => (S.cfg.key_actions || []).find(x => x.scope === sc && S.cfg.keys[x.id] === combo);
+  const a = mineOf("window"), g = mineOf("global");
+  if(a) return keyTried(a.id);
+  $$(".krow.tried").forEach(r => r.classList.remove("tried"));
+  $("#tryOut").textContent = g ? `${mine(keyShow(combo))} ${g.when === "overlay" && g.id === "g_move" ? "works while the see-through window is on" : "was pressed, but it only reached this window. It does not work from other programs"}: ${tx(g.text)}` : `${mine(keyShow(combo))} is not one of your keys.`;
+}, true);
 document.addEventListener("keydown", async ev => {    // (first: a key being chosen in Setup › More › Keys takes every key)
   if(!S.keyCap) return;
   ev.preventDefault(); ev.stopImmediatePropagation();
@@ -2515,7 +2602,7 @@ function applyConfig(){
   const sb = $("#sumBody"); sb.dir = ml.rtl ? "rtl" : "ltr"; sb.lang = ml.code;
   document.documentElement.dataset.theme = OVERLAY ? "dark" : c.theme;
   document.documentElement.style.setProperty("--scale", c.text_size/100);
-  document.documentElement.style.setProperty("--answer-size", c.answer_size+"px");
+  document.documentElement.style.setProperty("--answer-size", c.answer_size+"px"); paintSamples();
   document.documentElement.style.setProperty("--ovtext", c.overlay_text || 85);
   document.body.classList.toggle("subs", !!c.subtitles); renderSubBtn(); renderSubsSoon();
   const t = $("#topicLine");
@@ -4291,6 +4378,24 @@ $("#copyBtn").onclick = async () => {
   if(!e || !e.answer) return toast("warn", "There is no answer to copy yet.");
   try{ await navigator.clipboard.writeText(e.answer); toast("ok", "Answer copied."); }catch{ toast("error", "Could not copy."); }
 };
+/* (6.48) a sample that follows the settings at once, and one real answer in the chosen style */
+const DS_ANS = "I start with the problem it solved, in one sentence. Then I show one example from a normal day, so the idea is clear before the details.";
+function paintSamples(){
+  if(!$("#dsAns") || !S.cfg) return;
+  setAnswerText($("#dsAns"), DS_ANS);
+  const p = $("#dsTr"); p.hidden = S.cfg.my_language !== "fa"; p.dir = "rtl"; p.lang = "fa"; p.textContent = "آخرین پروژه‌ات را چطور برای یک همکار تازه توضیح می‌دهی؟";
+  $("#smNote").innerHTML = `Writes one real answer to a sample question with the text above, without a meeting.<div>${ansGoes("the question, the style and what you wrote about the meeting and yourself")}</div>`;
+}
+$("#dsLess").onclick = () => bumpAnswerSize(-2); $("#dsMore").onclick = () => bumpAnswerSize(2);
+$("#smGo").onclick = async () => {
+  const b = $("#smGo"), out = $("#smOut"); b.disabled = true; out.innerHTML = `<div class="help"><span class="spinner"></span> Writing the answer…</div>`;
+  const r = await api("style_sample", {style: $("#fStyle").value});
+  b.disabled = false;
+  if(!r.ok){ out.innerHTML = `<div class="result bad">${icon("alert")}<span>${esc(r.error || "It failed.")}</span></div>`; return; }
+  out.innerHTML = `<div class="sample" style="margin-top:8px"><div class="s-q" dir="auto"></div><div class="a-label">${icon("mic")}Say this</div><p class="a-text" dir="auto"></p>${r.answer_fa ? `<div class="a-fa"><p ${trAttr()}></p></div>` : ""}<div class="help">Written in ${r.seconds} s.</div></div>`;
+  out.querySelector(".s-q").textContent = r.question; setAnswerText(out.querySelector(".a-text"), r.answer);
+  if(r.answer_fa) out.querySelector(".a-fa p").textContent = r.answer_fa;
+};
 function bumpAnswerSize(d){ if(!S.cfg) return; const v = Math.max(14, Math.min(48, (S.cfg.answer_size||24) + d)); S.cfg.answer_size = v; applyConfig(); queueSave({answer_size:v}); }
 $("#aSmaller").onclick = () => bumpAnswerSize(-2);
 $("#aBigger").onclick = () => bumpAnswerSize(2);
@@ -5439,7 +5544,17 @@ $("#testProxy").onclick = async () => {
 };
 
 /* ---------- log ---------- */
+const LP_GO = {connection: "Open Services", audio: "Open Sound", keys: "Open Keys", log: "Copy log"};
+function showProblem(l){                       // (6.48) the last problem and what to do about it, over the log
+  S.problem = l || null; $("#lastProb").hidden = !l; if(!l) return;
+  $("#lpTime").textContent = l.t; $("#lpFix").textContent = l.fix.text;
+  $("#lpText").textContent = l.text.length > 400 ? l.text.slice(0, 180) + " … " + l.text.slice(-200) : l.text;
+  $("#lpGo").textContent = LP_GO[l.fix.open] || LP_GO.log;
+}
+$("#lpHide").onclick = () => showProblem(null);
+$("#lpGo").onclick = () => { const o = S.problem && S.problem.fix.open; if(!o || o === "log") $("#copyLog").click(); else openDrawer(o); };
 function addLog(l, live){
+  if(l.fix) showProblem(l);
   const box = $("#logBox");
   const stick = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
   const row = document.createElement("span");
@@ -6192,6 +6307,14 @@ function openSay(){
   setTimeout(() => $("#hmText").focus(), 0);
 }
 
+/* (6.48) where a request for an answer goes, said before it is sent */
+function ansGoes(what){
+  const t = ((S.cfg || {}).tasks || {}).ans || {};
+  if(!t.ok) return "No service for answers is set yet.";
+  if(["local", "llm"].includes(S.cfg.ans_provider) && !t.fallback) return t.backup ? `It is read on this computer. If that fails, ${tx(what)} go to ${esc(mine("Groq"))}.` : "It is read on this computer: nothing is sent.";
+  const by = esc(mine(t.service)) + (t.backup ? " (" + tx("or, if it fails, Groq") + ")" : "");
+  return `Sent to ${by}: ${tx(what)}.`;
+}
 /* search in past meetings */
 const DAYS = [["7", "Last 7 days"], ["30", "Last 30 days"], ["90", "Last 3 months"], ["180", "Last 6 months"], ["365", "Last year"], ["0", "All time"]];
 function openSearch(){
@@ -6201,7 +6324,7 @@ function openSearch(){
       <input class="input" id="srQ" placeholder="A word, or a question about your earlier meetings" maxlength="200" style="min-width:220px">
       <select class="input select" id="srDays" style="width:auto" aria-label="How far back">${DAYS.map(d => `<option value="${d[0]}"${d[0] === cur ? " selected" : ""}>${d[1]}</option>`).join("")}</select>
       <button class="btn primary" id="srGo">${icon("check")}Search</button></div>
-    <label class="toggle" style="margin:10px 0" data-part="answers"><input type="checkbox" id="srAsk"><span class="switch"></span><span class="tt"><b>Also answer my question from what was said</b><span>Uses your AI service on the best matches, and says on which day it was said.</span></span></label>
+    <label class="toggle" style="margin:10px 0" data-part="answers"><input type="checkbox" id="srAsk"><span class="switch"></span><span class="tt"><b>Also answer my question from what was said</b><span>It also says on which day it was said.</span><span id="srGoes">${ansGoes("the question and up to 12 matching lines from your past meetings")}</span></span></label>
     <div id="srOut"></div>`;
   $("#toolNote").innerHTML = ""; toolActions([{icon: "folder", text: "Open the folder", run: () => api("open_folder").then(r => { if(!r.ok) toast("warn", r.error); })}]);
   let seq = 0;
@@ -6435,6 +6558,10 @@ $("#updNow").onclick = async () => {
 
 
 /* export */
+const XPARTS = [["translation", "Translations"], ["answers", "Suggested answers and explanations"], ["marks", "Marked moments (★)"],
+  ["summary", "Summary, decisions, tasks and full notes"], ["my_notes", "My notes"], ["coach", "Coach notes and review"],
+  ["screens", "What was read from the screen"], ["about", "About the meeting (job, company, topics)"]];
+const xSkip = () => ((S.cfg || {}).export_skip || "").split(",").filter(Boolean);
 function openExport(){
   openTool("export", "Export this meeting", "file");
   const items = [["docx", "Word document (.docx)", "Transcript, translations, answers and summary — Persian text is set right-to-left."],
@@ -6443,29 +6570,56 @@ function openExport(){
                  ["vtt", "Web subtitles (.vtt)", "The same subtitles for web players and YouTube."],
                  ["txt", "Plain text (.txt)", "Simple text you can paste anywhere."],
                  ["json", "Data (.json)", "Everything, for other programs."]];
-  $("#toolBody").innerHTML = `<div class="export-list">${items.map(i => `<button data-fmt="${i[0]}">${icon("file")}<span><b>${i[1]}</b><small>${i[2]}</small></span></button>`).join("")}</div>
+  const skip = new Set(xSkip());
+  $("#toolBody").innerHTML = `<details class="more" id="xpBox"${skip.size ? " open" : ""}><summary><div class="opt-text"><b>What goes into the file</b><p id="xpWhat"></p></div><span class="chev"></span></summary>
+      <div class="opt-body"><div class="xp-parts">${XPARTS.map(([k, t]) => `<label><input type="checkbox" data-xp="${k}"${skip.has(k) ? "" : " checked"}><span>${t}</span></label>`).join("")}</div>
+      <div class="help">What everybody said is always in the file. Your choice is kept for the next export. The meeting itself is not changed.</div></div></details>
+    <div class="export-list" style="margin-top:10px">${items.map(i => `<div class="export-row"><button data-fmt="${i[0]}">${icon("file")}<span><b>${i[1]}</b><small>${i[2]}</small></span></button>${i[0] === "pdf" ? "" : `<button class="btn" data-see="${i[0]}" title="Look at the text first. No file is made.">${icon("eye")}Preview</button>`}</div>`).join("")}</div>
+    <div id="xpOut"></div>
     <div class="help" style="margin-top:10px">Files are saved next to the meeting file. The summary can be copied from the Summary window.</div>`;
   $("#toolNote").innerHTML = ""; toolActions([]);
+  let seen = "", seq = 0;
+  const what = () => { $("#xpWhat").textContent = skip.size ? `Left out: ${XPARTS.filter(([k]) => skip.has(k)).map(([, t]) => tx(t)).join(" · ")}` : "Everything. Press here to leave parts out, for example your own notes."; };
+  what();
+  const see = async fmt => {
+    const my = ++seq; seen = fmt;
+    const r = await api("export", {format: fmt, skip: [...skip], preview: true});
+    if(my !== seq || TM.kind !== "export" || !$("#xpOut")) return;
+    if(!r.ok){ seen = ""; $("#xpOut").innerHTML = ""; return toast("error", r.error || "Could not export."); }
+    $("#xpOut").innerHTML = `<div class="label" style="margin-top:12px">Preview: ${esc(tx(items.find(i => i[0] === fmt)[1]))}</div><div class="xp-text" id="xpText" data-raw tabindex="0"></div>${r.cut ? `<div class="help">Only the beginning is shown here. The file has everything.</div>` : ""}`;
+    $("#xpText").append(...r.text.split("\n").map(l => { const d = document.createElement("div"); d.dir = "auto"; d.textContent = l; return d; }));
+    $("#xpOut").scrollIntoView({block: "nearest"});
+  };
+  $$("#toolBody [data-xp]").forEach(c => c.onchange = () => {
+    c.checked ? skip.delete(c.dataset.xp) : skip.add(c.dataset.xp);
+    const v = XPARTS.map(([k]) => k).filter(k => skip.has(k)).join(",");
+    if(S.cfg) S.cfg.export_skip = v;
+    queueSave({export_skip: v}); what();
+    if(seen) see(seen);
+  });
+  $$("#toolBody [data-see]").forEach(b => b.onclick = () => see(b.dataset.see));
   $$("#toolBody [data-fmt]").forEach(b => b.onclick = async () => {
-    if(b.dataset.fmt === "pdf") return printPdf();
+    if(b.dataset.fmt === "pdf") return printPdf(skip);
     b.disabled = true;
-    const r = await api("export", {format: b.dataset.fmt});
+    const r = await api("export", {format: b.dataset.fmt, skip: [...skip]});
     b.disabled = false;
     if(r.ok){ toast("ok", `Saved: ${r.name} (next to the meeting file).`); closeTool(); }
     else toast("error", r.error || "Could not export.");
   });
 }
-function printPdf(){
-  const rows = [...S.entries.values()].sort((a, b) => a.t0 - b.t0);
+function printPdf(skip = new Set(xSkip())){
+  const no = k => skip.has(k);
+  const rows = [...S.entries.values()].sort((a, b) => a.t0 - b.t0).map(e => ({...e, translation: no("translation") ? "" : e.translation,
+    answer: no("answers") ? "" : e.answer, answer_fa: no("answers") ? "" : e.answer_fa, explain: no("answers") ? "" : e.explain, marked: !no("marks") && e.marked}));
   if(!rows.length) return toast("warn", "The transcript is empty.");
   const css = `body{font:13px/1.65 "Segoe UI",Tahoma,sans-serif;margin:22px;color:#111}h1{font-size:19px;margin:0 0 4px}h2{font-size:15px;margin:20px 0 6px;border-bottom:1px solid #ccc}
     .l{margin:11px 0 1px;break-inside:avoid}.t{color:#666;font-size:11px}.tr{color:#444;margin:2px 0 4px;padding-inline-start:10px;border-inline-start:3px solid #ddd}.a{color:#14663a;margin:2px 0 4px}p{margin:3px 0}li{margin:2px 0}`;
   const block = t => mdLite(t);
   const html = `<!doctype html><html><head><meta charset="utf-8"><title>Meeting</title><style>${css}</style></head><body>
-    <h1>Meeting transcript</h1><div class="t">${esc(new Date(rows[0].t0 * 1000).toLocaleString())}${S.cfg && S.cfg.context ? " · " + esc(S.cfg.context.split("\n")[0]) : ""}</div>
-    ${S.summary ? `<h2>Summary</h2><div dir="auto">${block(S.summary)}</div>` : ""}${S.feedback ? `<h2>Feedback</h2><div dir="auto">${block(S.feedback)}</div>` : ""}
+    <h1>Meeting transcript</h1><div class="t">${esc(new Date(rows[0].t0 * 1000).toLocaleString())}${S.cfg && S.cfg.context && !no("about") ? " · " + esc(S.cfg.context.split("\n")[0]) : ""}</div>
+    ${S.summary && !no("summary") ? `<h2>Summary</h2><div dir="auto">${block(S.summary)}</div>` : ""}${S.feedback && !no("coach") ? `<h2>Feedback</h2><div dir="auto">${block(S.feedback)}</div>` : ""}
     ${rows.some(e => e.marked) ? `<h2>Marked moments</h2>${rows.filter(e => e.marked).map(e => `<div class="l">★ <b>${esc(bare(whoOf(e)))}</b> <span class="t">${clock(e.t0)}</span><div dir="auto">${esc(e.text)}</div></div>`).join("")}` : ""}
-    ${S.myNotes && S.myNotes.trim() ? `<h2>My notes</h2><div dir="auto" style="white-space:pre-wrap">${esc(S.myNotes.trim())}</div>` : ""}${S.notesFull ? `<h2>Full notes</h2><div dir="auto">${block(S.notesFull)}</div>` : ""}
+    ${!no("my_notes") && S.myNotes && S.myNotes.trim() ? `<h2>My notes</h2><div dir="auto" style="white-space:pre-wrap">${esc(S.myNotes.trim())}</div>` : ""}${S.notesFull && !no("summary") ? `<h2>Full notes</h2><div dir="auto">${block(S.notesFull)}</div>` : ""}
     <h2>Transcript</h2>${rows.map(e => `<div class="l"><b>${e.marked ? "★ " : ""}${esc(bare(whoOf(e)))}</b> <span class="t">${clock(e.t0)}</span><div dir="auto">${esc(e.text)}</div>${e.translation ? `<div class="tr" dir="auto">${esc(e.translation)}</div>` : ""}${e.answer ? `<div class="a" dir="auto">${esc(e.answer)}${e.answer_fa ? `<br>${esc(e.answer_fa)}` : ""}</div>` : ""}</div>`).join("")}</body></html>`;
   const f = document.createElement("iframe");
   f.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0";
