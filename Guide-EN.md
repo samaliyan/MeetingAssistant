@@ -1,4 +1,4 @@
-# Meeting Assistant — User Guide (version 6.49)
+# Meeting Assistant — User Guide (version 6.50)
 
 What was new in each version is in [CHANGELOG.md](CHANGELOG.md); longer notes on older versions are in [Guide-history-EN.md](Guide-history-EN.md).
 
@@ -30,7 +30,7 @@ The first time, the **guided start** opens by itself. You can open it again in *
 
 In a real meeting: put on headphones and press **Start** (F9) when it begins. To stop, press F9 twice.
 
-**The window in Persian:** press **نمایش برنامه به فارسی** on the start page, or choose it in **Setup › More › Display › Language of the program**. Only the menus and messages change, not the languages of your meeting. The same place brings English back.
+**The window in Persian:** choose it in **Setup › More › Display › Language of the program**. Only the menus and messages change, not the languages of your meeting. The same place brings English back.
 
 ## 2. Which mode for what
 
